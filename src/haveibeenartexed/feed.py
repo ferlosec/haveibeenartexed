@@ -28,7 +28,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 from pathlib import Path
 
-from . import config, net, parsers, registry
+from . import config, names, net, parsers, registry
 from .parsers import FeedError, Parsed
 from .registry import Source
 
@@ -100,6 +100,7 @@ def folder_for(source: Source) -> tuple[Path, str] | None:
 
 def load() -> Feed:
     """Every source: the cached copy if there is one, otherwise the snapshot in the package."""
+    names.reset()
     result = Feed()
     for source in sources():
         found = folder_for(source)
@@ -265,23 +266,26 @@ def _otx(source: Source, timeout: float) -> Download:
 
 
 def _repo(source: Source, old: dict, folder: Path | None, timeout: float) -> Download:
-    """List the tree at the branch head, keep files whose path matches /artex/i, fetch them at that commit."""
+    """List the tree at the branch head, keep files whose path names ARTEX or a fork the sources name
+    (names.py, rebuilt from the current ThreatDefence and AOF copies), fetch them at that commit."""
+    same_names = old.get("names") == names.all_names()  # a new fork name: list the tree again
     head = _github_commit(source, old, timeout)
-    if head is None and folder is not None:
+    if head is None and folder is not None and same_names:
         return Download(unchanged=True, commit=old.get("commit", ""))
     sha, when, stamp = head or (old.get("commit", ""), old.get("upstream_date", ""), {})
-    if sha and sha == old.get("commit") and folder is not None:
+    if sha and sha == old.get("commit") and folder is not None and same_names:
         return Download(unchanged=True, commit=sha, upstream_date=when, stamps={"commit": stamp})
     tree = net.get(f"https://api.github.com/repos/{source.repo}/git/trees/{sha or source.branch}?recursive=1",
                    headers={"Accept": "application/vnd.github+json"}, timeout=timeout).json()  # fmt: skip
     if not isinstance(tree.get("tree"), list):
         raise FeedError("the repository listing has no tree")
     exclude = re.compile(source.exclude) if source.exclude else None
+    about = names.path_pattern()
     wanted = [
         e
         for e in tree["tree"]
         if e.get("type") == "blob"
-        and re.search("artex", e.get("path", ""), re.I)
+        and about.search(e.get("path", ""))
         and e["path"].lower().endswith(source.extensions)
         and not (exclude and exclude.search(e["path"]))
     ]
@@ -431,6 +435,7 @@ def _where(found: tuple[Path, str] | None, old: dict) -> str:
 
 def update_one(source: Source, timeout: float = TIMEOUT, *, into: Path | None = None) -> Line:
     """Download, validate and keep one source. Unchanged upstream changes nothing but fetched_at."""
+    names.reset()  # ThreatDefence or AOF may name a new fork
     folder = into or cache() / source.id
     found = (folder, "cache") if _has(folder) else folder_for(source) if into is None else None
     old_meta = meta(found[0]) if found else {}
@@ -458,6 +463,8 @@ def update_one(source: Source, timeout: float = TIMEOUT, *, into: Path | None = 
         "files": {**{k: v for k, v in got.stamps.items() if k != "commit"}},
         "commit_stamp": got.stamps.get("commit") or {},
     }  # fmt: skip
+    if source.kind == "repo":
+        staging_meta["names"] = names.all_names()  # the names its file paths were matched against
     if not source.repo and not got.commit:
         digest = hashlib.sha256()
         for name in sorted(got.files):

@@ -14,9 +14,8 @@ from __future__ import annotations
 
 import re
 
-from . import quality
+from . import names, quality
 from .models import Signal
-from .parsers import FORKS
 from .rules import Rules
 
 LEET = str.maketrans("4310572@$", "aeiostras")
@@ -44,7 +43,7 @@ def analyse(ua: str, rules: Rules) -> list[Signal]:
             short = f"user agent starts with {ind.value}"
         else:
             short = "generic client named in a feed" if ind.generic else "known ARTEX user agent"
-        if ind.actor in FORKS.values() and not ind.generic:
+        if ind.actor in names.forks().values() and not ind.generic:
             short += f" ({ind.actor}, an ARTEX fork)"
         signal = ind.signal("ARTEX user agent in the feed", "identity", short, index.today)
         caveat = index.caveat(ind.value)

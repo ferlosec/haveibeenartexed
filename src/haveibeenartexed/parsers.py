@@ -31,11 +31,9 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import quality
+from . import names, quality
 from .registry import Source
 
-FORKS = {"antifox": "AntiFox", "scopeweaver": "ScopeWeaver"}  # ARTEX forks, labelled as such
-FRAMEWORKS = {"artex", *FORKS}
 TRANCO_TOP = 10_000
 SCANNERS = {"censys", "shodan", "fofa", "zoomeye", "hunter", "netlas"}  # a scanner sighting is a pivot, not a report
 
@@ -120,7 +118,8 @@ def _flag(value: object) -> bool:
 
 
 def _is_artex(framework: str) -> bool:
-    return bool(FRAMEWORKS & set((framework or "").lower().split()))
+    """ARTEX or a fork the sources name (names.py), in a framework column such as 'artex' or 'cairn artex'."""
+    return bool(set(names.all_names()) & set((framework or "").lower().split()))
 
 
 NESTED = re.compile(r"\((?:[^()\\]|\\.)*[+*}]\)[+*{]")  # (a+)+ and the like: catastrophic backtracking
@@ -285,18 +284,19 @@ def aof(folder: Path, source: Source) -> Parsed:
         raise FeedError("user-agents.json has no user_agents list")
     out = Parsed()
     for e in entries:
-        if not isinstance(e, dict) or str(e.get("tool", "")).lower() not in FRAMEWORKS:
+        if not isinstance(e, dict) or str(e.get("tool", "")).lower() not in names.all_names():
             continue
         if not set(e) >= AOF_KEYS or not str(e.get("ua") or "").strip():
             raise FeedError("a user-agent entry with missing fields")
         tool, ua = str(e["tool"]).lower(), str(e["ua"]).strip()
         pattern = safe_pattern(str(e.get("regex") or ""), ua) if _flag(e.get("wildcard")) or "*" in ua else ""
-        fork = f"{FORKS[tool]}, an ARTEX fork. " if tool in FORKS else ""
+        named = names.forks().get(tool) or next(iter(names.learn([str(e.get("notes") or "")]).values()), "")
+        fork = f"{named}, an ARTEX fork. " if named and ", an ARTEX fork" not in str(e.get("notes") or "") else ""
         generation = str(e.get("generation") or "")
         context = fork + str(e.get("notes") or "").strip() + (f" (generation: {generation})" if generation else "")
         out.rows.append(row(
             "user_agent", ua, quality.confidence(str(e.get("confidence") or "")), source.id, context=context.strip(),
-            actor=FORKS.get(tool, "ARTEX"), reporter="|".join(quality.reporters(str(e.get("source") or ""),
+            actor=named or "ARTEX", reporter="|".join(quality.reporters(str(e.get("source") or ""),
                                                                                 str(e.get("source_url") or ""))),
             report_url=e.get("source_url"), reported=e.get("first_seen"), pattern=pattern,
             heuristic="1" if _flag(e.get("heuristic")) else "",
