@@ -41,7 +41,8 @@ PLURAL = {
     "ip": ("IP", "IPs"), "domain": ("domain", "domains"), "url": ("url", "urls"), "sha256": ("sha256", "sha256"),
     "sha1": ("sha1", "sha1"), "md5": ("md5", "md5"), "user_agent": ("user agent", "user agents"),
     "console": ("console", "consoles"), "proxy": ("proxy", "proxies"), "tor": ("Tor exit", "Tor exits"),
-    "tranco": ("ranked domain", "ranked domains"),
+    "tranco": ("ranked domain", "ranked domains"), "grades": ("grade", "grades"),
+    "warninglist": ("warninglist entry", "warninglist entries"),
 }  # fmt: skip
 
 
@@ -63,6 +64,8 @@ class Feed:
     proxies: list[dict[str, str]] = field(default_factory=list)
     tor: set[str] = field(default_factory=set)
     tranco: dict[str, int] = field(default_factory=dict)  # registered domain -> rank, top 10,000
+    grades: dict[tuple[str, str], dict] = field(default_factory=dict)  # (type, value) -> agentic-ioc-audit grade
+    warninglist: dict = field(default_factory=lambda: {"networks": [], "domains": {}})  # MISP warninglists
     meta: dict[str, dict] = field(default_factory=dict)  # source id -> meta.json
     origin: dict[str, str] = field(default_factory=dict)  # source id -> "cache" or "bundled"
     counts: dict[str, dict[str, int]] = field(default_factory=dict)  # source id -> rows by type
@@ -117,6 +120,10 @@ def load() -> Feed:
         result.proxies += parsed.proxies
         result.tor |= parsed.reference.get("tor", set())
         result.tranco.update(parsed.reference.get("tranco", {}))
+        result.grades.update(parsed.reference.get("grades", {}))
+        if "warninglist" in parsed.reference:
+            result.warninglist["networks"] += parsed.reference["warninglist"]["networks"]
+            result.warninglist["domains"].update(parsed.reference["warninglist"]["domains"])
         result.meta[source.id] = meta(folder)
         result.origin[source.id] = origin
         result.counts[source.id] = parsed.by_type()
@@ -286,6 +293,7 @@ def _repo(source: Source, old: dict, folder: Path | None, timeout: float) -> Dow
         for e in tree["tree"]
         if e.get("type") == "blob"
         and about.search(e.get("path", ""))
+        and not Path(e["path"]).name.upper().startswith(("LICENSE", "LICENCE", "COPYING"))
         and e["path"].lower().endswith(source.extensions)
         and not (exclude and exclude.search(e["path"]))
     ]
@@ -348,7 +356,12 @@ def _keys(parsed: Parsed) -> set[tuple[str, str]]:
     keys = {k for k in keys if k[0] in COUNTED}
     keys |= {("console", c["address"]) for c in parsed.consoles}
     for name, values in parsed.reference.items():
-        keys |= {(name, str(v)) for v in values}
+        if name == "warninglist":
+            keys |= {("warninglist", n) for n, _, _ in values["networks"]} | {
+                ("warninglist", d) for d in values["domains"]
+            }
+        else:
+            keys |= {(name, str(v)) for v in values}
     return keys
 
 

@@ -66,6 +66,9 @@ class Indicator:
     wildcard: bool = False
     legit: str = ""  # a source's note that the binary is legitimate: the hash also matches clean copies
     raised: bool = False  # independent reporters agreed: one level up
+    grade: str = ""  # Admiralty grade from agentic-ioc-audit, such as B2
+    grade_expired: str = ""  # the audit's expiry date, when it has passed: one confidence level lower
+    hosting: str = ""  # a cloud-range warninglist the address sits in: a note, never a verdict
 
     # ------------------------------------------------------------ the old names
 
@@ -136,6 +139,12 @@ class Indicator:
             out["guard"] = "heuristic pattern: needs a second signal"
         if self.legit:
             out["legit"] = f"the source notes a legitimate binary, so clean copies match too: {self.legit}"
+        if self.grade:
+            out["grade"] = f"graded {self.grade} by agentic-ioc-audit"
+        if self.grade_expired:
+            out["expired"] = f"expired {self.grade_expired} (agentic-ioc-audit): one confidence level lower"
+        if self.hosting:
+            out["hosting"] = f"in {self.hosting} ranges (MISP warninglist)"
         return {**out, **extra}
 
     def signal(self, name: str, family: str, short: str, today: str, **extra: Any) -> Signal:
@@ -260,6 +269,9 @@ class Index:
     generic_agents: tuple[str, ...] = ()
     feed: Feed = field(default_factory=Feed)
     local_count: int = 0
+    # MISP warninglists: (version, prefix length) -> network address -> (list name, "shared" or "hosting")
+    warn_networks: dict[tuple[int, int], dict[int, tuple[str, str]]] = field(default_factory=dict)
+    warn_domains: dict[str, str] = field(default_factory=dict)
 
     @classmethod
     def build(cls, feed: Feed, raw: dict[str, Any], today: str | None = None) -> Index:
@@ -291,8 +303,62 @@ class Index:
         for row in feed.proxies:
             if row.get("address", "").lower() not in index.suppressed:
                 index.proxies.setdefault(row["address"], []).append(row)
+        index._grade(feed.grades)
+        index._warninglists(feed.warninglist)
         index._compile()
         return index
+
+    def _grade(self, grades: dict[tuple[str, str], dict]) -> None:
+        """agentic-ioc-audit: the grade on hits, one level lower past its expiry, warninglist hits as context."""
+        for (kind, value), g in grades.items():
+            ind = self.exact.get(kind, {}).get(value)
+            if ind is None:
+                continue
+            changes: dict[str, Any] = {"grade": str(g.get("admiralty") or "")}
+            expires = str(g.get("expires") or "")
+            if expires and expires < self.today:
+                changes["confidence"] = quality.lower(ind.confidence)
+                changes["grade_expired"] = expires
+            shared = list(g.get("shared") or [])
+            if shared and kind == "domain":
+                changes["service"] = (*ind.service, f"the {shared[0]} warninglist via agentic-ioc-audit")
+            elif shared:
+                changes["confidence"] = "low"
+                changes["contexts"] = (*ind.contexts, f"on the {shared[0]} warninglist (agentic-ioc-audit): "
+                                                      "shared, context only")  # fmt: skip
+            if g.get("hosting"):
+                changes["hosting"] = ", ".join(g["hosting"])
+            self.exact[kind][value] = replace(ind, **changes)
+
+    def _warninglists(self, lists: dict) -> None:
+        for text, name, role in lists.get("networks", []):
+            try:
+                net = ipaddress.ip_network(text, strict=False)
+            except ValueError:
+                continue
+            bucket = self.warn_networks.setdefault((net.version, net.prefixlen), {})
+            current = bucket.get(int(net.network_address))
+            if current is None or (current[1] == "hosting" and role == "shared"):  # shared wins
+                bucket[int(net.network_address)] = (name, role)
+        self.warn_domains = dict(lists.get("domains", {}))
+
+    def warninglist(self, address: str) -> tuple[str, str] | None:
+        """(list name, role) for an address in a MISP warninglist range; shared lists before hosting ones."""
+        try:
+            ip = ipaddress.ip_address(address)
+        except ValueError:
+            return None
+        found = None
+        for (version, length), bucket in self.warn_networks.items():
+            if version != ip.version:
+                continue
+            mask = ((1 << ip.max_prefixlen) - 1) ^ ((1 << (ip.max_prefixlen - length)) - 1)
+            hit = bucket.get(int(ip) & mask)
+            if hit and (found is None or hit[1] == "shared"):
+                found = hit
+                if hit[1] == "shared":
+                    break
+        return found
 
     def _locals(self, raw: dict[str, Any]) -> None:
         """Local rules replace any feed entry with the same value."""
@@ -391,6 +457,10 @@ class Index:
                 who = ind.service[0]
                 return Shared("source", f"service ARTEX agents are reported to use (legitimate per {who})", name,
                               by=ind.service)  # fmt: skip
+        for name in [host, *quality.parents(host)]:
+            listed = self.warn_domains.get(name)
+            if listed:
+                return Shared("warninglist", f"well-known service ({listed}, MISP warninglist)", name)
         top = quality.registered(host)
         rank = self.tranco.get(top)
         if rank and rank <= TRANCO_SHARED:

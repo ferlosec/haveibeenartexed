@@ -232,7 +232,10 @@ def finding(console: Console, f: Finding, *, verbose: bool = False) -> None:
             rows.add_row("First seen", Text(clean(e["first_seen"])))
         if e.get("source_url"):
             rows.add_row("Report", Text(clean(e["source_url"], 300), style=SOFT))
-        for key in ("legit", "raised", "historical"):
+        grade = "; ".join(e[k] for k in ("grade", "expired") if e.get(k))
+        if grade:
+            rows.add_row("Grade", Text(clean(grade, 300)))
+        for key in ("legit", "raised", "historical", "hosting"):
             if e.get(key):
                 rows.add_row("", Text(clean(e[key], 300), style=WEIGHT["medium"] if key == "legit" else SOFT))
     shared = _shared(f)

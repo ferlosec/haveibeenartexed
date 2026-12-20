@@ -1,0 +1,4 @@
+row,framework,type,value,source,source_url,reported,repo_confidence,trace_status,trace_method,evidence_kind,admiralty,specificity,misp_warninglists,expires,use_tier,notes,upstream_confidence,upstream_review_by,fairness_verdict
+1,artex,ipv4,192.0.2.60,Example Research,https://research.example.com/a,2026-11-01,high,verified_source,exact match,OBS,B2,high,,2099-01-01,alert,,high,,no problem claimed
+2,artex,ipv4,192.0.2.61,Example Research,https://research.example.com/a,2026-09-01,medium,verified_source,exact match,OBS,C3,medium,datacenter-ipv4;amazon-aws,2026-10-01,retro-hunt only (expired),,medium,,no problem claimed
+3,artex,domain,dn-panel.example.net,Example Research,https://research.example.com/a,2026-11-01,high,verified_source,exact match,OBS,A1,high,tranco;tranco10k,2099-01-01,context only,,high,,no problem claimed

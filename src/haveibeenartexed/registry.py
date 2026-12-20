@@ -24,7 +24,7 @@ else:  # pragma: no cover
 
 FILE = Path(__file__).resolve().parent / "sources.toml"
 KINDS = ("bulk", "repo", "lookup", "reference")
-PROVIDES = {"ip", "domain", "url", "hash", "user_agent", "console", "shared_service", "context"}
+PROVIDES = {"ip", "domain", "url", "hash", "user_agent", "console", "shared_service", "context", "grade"}
 DEFAULT_EXTENSIONS = (".txt", ".csv", ".json", ".md")
 INTERVAL = re.compile(r"^(\d+)([hd])$")
 

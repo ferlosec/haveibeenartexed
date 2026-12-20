@@ -73,6 +73,39 @@ bundled = true
 parser = "aof"
 min_rows = 50
 
+[[source]]
+id = "defensivenetworks"
+name = "Defensive Networks ARTEX IOC Feed"
+reporter = "Defensive Networks"
+kind = "bulk"
+provides = ["ip", "domain", "url", "hash", "console"]
+repo = "Defensive-Networks/ARTEX_IOC_FEED"
+homepage = "https://github.com/Defensive-Networks/ARTEX_IOC_FEED"
+licence = "CC BY-NC 4.0 with permission to defend your own organisation, cache only"
+interval = "1d"
+bundled = false
+parser = "defensive_networks"
+min_rows = 1000
+note = "includes partner commercial intel; values in its sources/exclusions.csv are never indexed"
+
+[source.files]
+"iocs.csv" = "https://raw.githubusercontent.com/Defensive-Networks/ARTEX_IOC_FEED/main/data/iocs.csv"
+"exclusions.csv" = "https://raw.githubusercontent.com/Defensive-Networks/ARTEX_IOC_FEED/main/sources/exclusions.csv"
+
+[[source]]
+id = "securedatasolutions"
+name = "SecureDataSolutions artex-hunting-pack"
+kind = "bulk"
+provides = ["ip", "domain", "url", "hash", "user_agent"]
+url = "https://raw.githubusercontent.com/SecureDataSolutions/artex-hunting-pack/main/iocs.csv"
+repo = "SecureDataSolutions/artex-hunting-pack"
+homepage = "https://github.com/SecureDataSolutions/artex-hunting-pack"
+licence = "MIT"
+interval = "1d"
+bundled = true
+parser = "securedatasolutions"
+min_rows = 50
+
 # ---------------------------------------------------------------- B. Primary vendor files
 
 [[source]]
@@ -372,6 +405,80 @@ bundled = false
 parser = "tranco"
 min_rows = 10000
 note = "a registered domain in the top 10,000 is a widely used domain, never an ARTEX verdict alone"
+
+[[source]]
+id = "iocaudit"
+name = "agentic-ioc-audit"
+reporter = "agentic-ioc-audit"
+kind = "reference"
+provides = ["grade"]
+url = "https://raw.githubusercontent.com/saiedatef/agentic-ioc-audit/main/indicators/indicators-graded.csv"
+repo = "saiedatef/agentic-ioc-audit"
+homepage = "https://github.com/saiedatef/agentic-ioc-audit"
+licence = "MIT"
+interval = "7d"
+bundled = true
+parser = "ioc_audit"
+min_rows = 100
+note = "quality layer: Admiralty grades on hits, one level lower past its expiry, warninglist hits as context"
+hosting_lists = ["datacenter-", "amazon-aws", "microsoft-azure", "google-gcp", "oracle-oci", "alibaba-cloud",
+                 "tencent-cloud", "huawei-cloud", "digitalocean", "linode", "vultr", "leaseweb", "ibm-cloud",
+                 "ovh", "hetzner", "scaleway", "rackspace", "github"]
+
+[[source]]
+id = "misp"
+name = "MISP warninglists"
+kind = "reference"
+provides = ["shared_service", "context"]
+repo = "MISP/misp-warninglists"
+homepage = "https://github.com/MISP/misp-warninglists"
+licence = "CC0-1.0"
+interval = "7d"
+bundled = false
+parser = "misp_warninglists"
+min_rows = 1000
+note = "CDNs, public DNS and well-known services are shared (context only); cloud ranges are a note on IP lookups"
+hosting_lists = ["amazon-aws", "microsoft-azure", "google-gcp", "oracle-oci", "alibaba-cloud", "tencent-cloud", "huawei-cloud", "digitalocean", "linode", "vultr", "ibm-cloud", "ovh-cluster", "scaleway", "rackspace", "github"]
+
+[source.files]
+"akamai.json" = "https://raw.githubusercontent.com/MISP/misp-warninglists/main/lists/akamai/list.json"
+"cloudflare.json" = "https://raw.githubusercontent.com/MISP/misp-warninglists/main/lists/cloudflare/list.json"
+"fastly.json" = "https://raw.githubusercontent.com/MISP/misp-warninglists/main/lists/fastly/list.json"
+"bunny-net.json" = "https://raw.githubusercontent.com/MISP/misp-warninglists/main/lists/bunny-net/list.json"
+"cdn77.json" = "https://raw.githubusercontent.com/MISP/misp-warninglists/main/lists/cdn77/list.json"
+"cachefly.json" = "https://raw.githubusercontent.com/MISP/misp-warninglists/main/lists/cachefly/list.json"
+"gcore.json" = "https://raw.githubusercontent.com/MISP/misp-warninglists/main/lists/gcore/list.json"
+"imperva.json" = "https://raw.githubusercontent.com/MISP/misp-warninglists/main/lists/imperva/list.json"
+"sucuri.json" = "https://raw.githubusercontent.com/MISP/misp-warninglists/main/lists/sucuri/list.json"
+"zscaler.json" = "https://raw.githubusercontent.com/MISP/misp-warninglists/main/lists/zscaler/list.json"
+"public-dns-v4.json" = "https://raw.githubusercontent.com/MISP/misp-warninglists/main/lists/public-dns-v4/list.json"
+"public-dns-v6.json" = "https://raw.githubusercontent.com/MISP/misp-warninglists/main/lists/public-dns-v6/list.json"
+"public-dns-hostname.json" = "https://raw.githubusercontent.com/MISP/misp-warninglists/main/lists/public-dns-hostname/list.json"
+"google.json" = "https://raw.githubusercontent.com/MISP/misp-warninglists/main/lists/google/list.json"
+"microsoft.json" = "https://raw.githubusercontent.com/MISP/misp-warninglists/main/lists/microsoft/list.json"
+"microsoft-office365.json" = "https://raw.githubusercontent.com/MISP/misp-warninglists/main/lists/microsoft-office365/list.json"
+"microsoft-office365-ip.json" = "https://raw.githubusercontent.com/MISP/misp-warninglists/main/lists/microsoft-office365-ip/list.json"
+"apple-domains.json" = "https://raw.githubusercontent.com/MISP/misp-warninglists/main/lists/apple-domains/list.json"
+"url-shortener.json" = "https://raw.githubusercontent.com/MISP/misp-warninglists/main/lists/url-shortener/list.json"
+"whats-my-ip.json" = "https://raw.githubusercontent.com/MISP/misp-warninglists/main/lists/whats-my-ip/list.json"
+"public-ipfs-gateways.json" = "https://raw.githubusercontent.com/MISP/misp-warninglists/main/lists/public-ipfs-gateways/list.json"
+"sinkholes.json" = "https://raw.githubusercontent.com/MISP/misp-warninglists/main/lists/sinkholes/list.json"
+"security-provider-blogpost.json" = "https://raw.githubusercontent.com/MISP/misp-warninglists/main/lists/security-provider-blogpost/list.json"
+"amazon-aws.json" = "https://raw.githubusercontent.com/MISP/misp-warninglists/main/lists/amazon-aws/list.json"
+"microsoft-azure.json" = "https://raw.githubusercontent.com/MISP/misp-warninglists/main/lists/microsoft-azure/list.json"
+"google-gcp.json" = "https://raw.githubusercontent.com/MISP/misp-warninglists/main/lists/google-gcp/list.json"
+"oracle-oci.json" = "https://raw.githubusercontent.com/MISP/misp-warninglists/main/lists/oracle-oci/list.json"
+"alibaba-cloud.json" = "https://raw.githubusercontent.com/MISP/misp-warninglists/main/lists/alibaba-cloud/list.json"
+"tencent-cloud.json" = "https://raw.githubusercontent.com/MISP/misp-warninglists/main/lists/tencent-cloud/list.json"
+"huawei-cloud.json" = "https://raw.githubusercontent.com/MISP/misp-warninglists/main/lists/huawei-cloud/list.json"
+"digitalocean.json" = "https://raw.githubusercontent.com/MISP/misp-warninglists/main/lists/digitalocean/list.json"
+"linode.json" = "https://raw.githubusercontent.com/MISP/misp-warninglists/main/lists/linode/list.json"
+"vultr.json" = "https://raw.githubusercontent.com/MISP/misp-warninglists/main/lists/vultr/list.json"
+"ibm-cloud.json" = "https://raw.githubusercontent.com/MISP/misp-warninglists/main/lists/ibm-cloud/list.json"
+"ovh-cluster.json" = "https://raw.githubusercontent.com/MISP/misp-warninglists/main/lists/ovh-cluster/list.json"
+"scaleway.json" = "https://raw.githubusercontent.com/MISP/misp-warninglists/main/lists/scaleway/list.json"
+"rackspace.json" = "https://raw.githubusercontent.com/MISP/misp-warninglists/main/lists/rackspace/list.json"
+"github.json" = "https://raw.githubusercontent.com/MISP/misp-warninglists/main/lists/github/list.json"
 
 [[source]]
 id = "psl"

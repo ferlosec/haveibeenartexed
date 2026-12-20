@@ -398,3 +398,10 @@ def names_in_wildcard(value: str) -> list[str]:
         if value[m.start() - 1 : m.start()] == "*" or value[m.end() : m.end() + 1] == "*":
             out.append(m.group())
     return list(dict.fromkeys(out))
+
+
+def normal_value(kind: str, value: str) -> str:
+    """The key a value has in the merged index: URLs normalised, everything lower case."""
+    if kind == "url":
+        return (url(value) or value).lower()
+    return value.strip().lower()

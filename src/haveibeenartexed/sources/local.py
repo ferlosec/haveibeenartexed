@@ -87,6 +87,21 @@ def ip_signals(value: str, rules: Rules) -> list[Signal]:
     row = index.console(value)
     if row:
         out.append(console_signal(row, index))
+    listed_on = index.warninglist(value)
+    if listed_on:
+        name, role = listed_on
+        if role == "shared":  # a CDN edge or public resolver: many sites and users share it
+            for s in out:
+                if s.weight != "context" and s.family != "infrastructure":
+                    s.weight = "context"
+                    s.short += f" (shared address, {name}: context only)"
+            out.append(Signal("shared network", "context", "network", f"{name}: shared by many sites or users",
+                              "MISP warninglists", short=f"shared address: {name} (MISP warninglist)",
+                              evidence={"warninglist": name}))  # fmt: skip
+        else:
+            out.append(Signal("hosting range", "context", "network", f"in {name} ranges: hosting, reassigned often",
+                              "MISP warninglists", short=f"in {name} ranges (MISP warninglist)",
+                              evidence={"warninglist": name}))  # fmt: skip
     return out
 
 
@@ -97,7 +112,7 @@ def domain_signals(host: str, rules: Rules) -> list[Signal]:
     exact = index.get("domain", host)
     if exact and not exact.service:
         shared = index.shared(host) if host == quality.registered(host) else None
-        if shared and shared.rule == "tranco":
+        if shared and shared.rule in ("tranco", "warninglist"):
             return [shared_signal(shared, index, host), _as_context(exact, index)]
         return [listed(exact, index)]
     if exact and exact.service:

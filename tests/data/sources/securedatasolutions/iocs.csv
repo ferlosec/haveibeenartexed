@@ -1,0 +1,4 @@
+indicator,type,category,action,confidence,context,campaign,source,source_url,first_seen,last_seen
+192.0.2.70,ipv4,artex_server,block_and_hunt,high,Hosted ARTEX instance with an open directory,Example campaign,Example Research,https://research.example.com/artex-report,2026-09,2026-10
+sds-panel.example.com,domain,artex_c2,hunt_only,medium,ARTEX operator panel,Example campaign,Example Labs,https://labs.example.org/artex,2026-10-01,2026-11-01
+Mozilla/5.0 (compatible; artex-sds/1.0),user_agent,artex_ua,hunt_only,low,User agent seen on probes,,Example Research,https://research.example.com/artex-report,2026-10-01,

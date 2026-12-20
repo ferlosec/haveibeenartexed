@@ -49,6 +49,7 @@ def summary(f: Finding) -> dict[str, Any]:
         "confidence": top.get("confidence"), "reporters": reporters, "sources": list(dict.fromkeys(sources)),
         "first_seen": top.get("first_seen") or None, "report": top.get("source_url") or None,
         "used_for": top.get("context") or None, "shared_service": shared.get("shared"), "score": f.confidence,
+        "grade": top.get("grade") or None, "expired": top.get("expired") or None,
     }  # fmt: skip
 
 

@@ -1,0 +1,8 @@
+{
+ "name": "List of known example domains",
+ "type": "hostname",
+ "list": [
+  "svc.example.org",
+  "static.example.org"
+ ]
+}

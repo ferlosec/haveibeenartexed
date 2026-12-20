@@ -1,0 +1,8 @@
+{
+ "name": "List of known Example CDN IP ranges",
+ "type": "cidr",
+ "category": "known",
+ "list": [
+  "203.0.113.128/29"
+ ]
+}
