@@ -1,0 +1,19 @@
+{
+  "ip_str": "203.0.113.101",
+  "asn": "AS64500",
+  "org": "Example Hosting",
+  "ports": [
+    8787
+  ],
+  "data": [
+    {
+      "port": 8787,
+      "timestamp": "{scanned}",
+      "http": {
+        "title": "ARTEX — 自主渗透测试控制台",
+        "html": ""
+      },
+      "data": "HTTP/1.1 200 OK\r\nServer: nginx\r\nContent-Type: text/html\r\n\r\n"
+    }
+  ]
+}

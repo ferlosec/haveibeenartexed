@@ -79,9 +79,11 @@ class Rules:
 
     def keyword(self, text: str) -> tuple[str | None, str | None]:
         """The first strong, then related, keyword in a piece of intel text."""
-        low = text.lower()
-        strong = next((w for w in self.strong_words if w.lower() in low), None)
-        related = next((w for w in self.related_words if w.lower() in low), None)
+        from . import names, quality
+
+        words = list(dict.fromkeys([*self.strong_words, *names.forks().values()]))  # forks the sources name
+        strong = next((w for w in words if quality.token(w).search(text)), None)
+        related = next((w for w in self.related_words if quality.token(w).search(text)), None)
         return strong, related
 
     def file_rules(self) -> list[tuple[dict, re.Pattern | None]]:
@@ -129,7 +131,17 @@ def _stamp(path: Path) -> str:
 def _index_key(rules: Rules) -> str:
     """Everything the built index depends on: the feeds, the rules file, the date and the code."""
     parts = [__version__, date.today().isoformat(), _stamp(rules.path)]
-    code = ("indicators.py", "feed.py", "parsers.py", "quality.py", "registry.py", "rules.py", "sources.toml")
+    code = (
+        "indicators.py",
+        "feed.py",
+        "parsers.py",
+        "quality.py",
+        "registry.py",
+        "rules.py",
+        "sources.toml",
+        "fingerprints.py",
+        "names.py",
+    )
     parts += [_stamp(HERE / name) for name in code]
     for base in (feed.cache(), feed.BUNDLED):
         if base.is_dir():

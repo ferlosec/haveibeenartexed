@@ -28,20 +28,25 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 from pathlib import Path
 
-from . import config, net, parsers, registry
+from . import config, names, net, parsers, registry
 from .parsers import FeedError, Parsed
 from .registry import Source
 
 TIMEOUT = 20.0
 BUNDLED = Path(__file__).resolve().parent / "data" / "feed"
 SHODAN_CONSOLES = Path("shodan") / "consoles.csv"  # hosts your own Shodan key found: see shodan.py
+SCAN_TITLES = {
+    "fofa": "FOFA", "zoomeye": "ZoomEye", "hunter_how": "Hunter.how", "netlas": "Netlas", "onyphe": "ONYPHE",
+    "criminalip": "Criminal IP", "urlscan": "urlscan.io", "validin": "Validin", "censys": "Censys",
+}  # fmt: skip
 OTX_PAGES, OTX_PULSES, OTX_INDICATOR_PAGES = 5, 50, 10  # bounds, so one refresh stays small
 REPO_FILES = 200  # at most this many matching files per repository
 PLURAL = {
     "ip": ("IP", "IPs"), "domain": ("domain", "domains"), "url": ("url", "urls"), "sha256": ("sha256", "sha256"),
     "sha1": ("sha1", "sha1"), "md5": ("md5", "md5"), "user_agent": ("user agent", "user agents"),
     "console": ("console", "consoles"), "proxy": ("proxy", "proxies"), "tor": ("Tor exit", "Tor exits"),
-    "tranco": ("ranked domain", "ranked domains"),
+    "tranco": ("ranked domain", "ranked domains"), "grades": ("grade", "grades"),
+    "warninglist": ("warninglist entry", "warninglist entries"),
 }  # fmt: skip
 
 
@@ -63,6 +68,9 @@ class Feed:
     proxies: list[dict[str, str]] = field(default_factory=list)
     tor: set[str] = field(default_factory=set)
     tranco: dict[str, int] = field(default_factory=dict)  # registered domain -> rank, top 10,000
+    grades: dict[tuple[str, str], dict] = field(default_factory=dict)  # (type, value) -> agentic-ioc-audit grade
+    warninglist: dict = field(default_factory=lambda: {"networks": [], "domains": {}})  # MISP warninglists
+    markers: tuple = ()  # ARTEX console markers (fingerprints.py), built from the sources
     meta: dict[str, dict] = field(default_factory=dict)  # source id -> meta.json
     origin: dict[str, str] = field(default_factory=dict)  # source id -> "cache" or "bundled"
     counts: dict[str, dict[str, int]] = field(default_factory=dict)  # source id -> rows by type
@@ -100,6 +108,7 @@ def folder_for(source: Source) -> tuple[Path, str] | None:
 
 def load() -> Feed:
     """Every source: the cached copy if there is one, otherwise the snapshot in the package."""
+    names.reset()
     result = Feed()
     for source in sources():
         found = folder_for(source)
@@ -116,6 +125,10 @@ def load() -> Feed:
         result.proxies += parsed.proxies
         result.tor |= parsed.reference.get("tor", set())
         result.tranco.update(parsed.reference.get("tranco", {}))
+        result.grades.update(parsed.reference.get("grades", {}))
+        if "warninglist" in parsed.reference:
+            result.warninglist["networks"] += parsed.reference["warninglist"]["networks"]
+            result.warninglist["domains"].update(parsed.reference["warninglist"]["domains"])
         result.meta[source.id] = meta(folder)
         result.origin[source.id] = origin
         result.counts[source.id] = parsed.by_type()
@@ -127,6 +140,17 @@ def load() -> Feed:
         result.indicators += parsers.quality.clean(rows)
     for r in _read_csv(cache() / SHODAN_CONSOLES):
         result.consoles.append({**r, "source": "Shodan", "feed": "shodan", "list": "seen by your Shodan"})
+    for r in _read_csv(cache() / "scans" / "consoles.csv"):  # scans.py: your scan-engine keys
+        engine = r.get("engine", "")
+        label = {"urlscan": "seen by your urlscan", "validin": "Validin passive DNS"}.get(engine, "seen by your scans")
+        result.consoles.append({**r, "source": SCAN_TITLES.get(engine, engine), "feed": "scans", "list": label})
+    from . import fingerprints
+
+    td, cc = folder_for(registry.get("threatdefence")), folder_for(registry.get("ciphercortex"))
+    try:
+        result.markers = fingerprints.build(td[0] if td else None, cc[0] if cc else None, names.all_names())
+    except (OSError, ValueError, FeedError) as error:
+        result.errors["markers"] = f"console markers: {error}"
     return result
 
 
@@ -265,23 +289,27 @@ def _otx(source: Source, timeout: float) -> Download:
 
 
 def _repo(source: Source, old: dict, folder: Path | None, timeout: float) -> Download:
-    """List the tree at the branch head, keep files whose path matches /artex/i, fetch them at that commit."""
+    """List the tree at the branch head, keep files whose path names ARTEX or a fork the sources name
+    (names.py, rebuilt from the current ThreatDefence and AOF copies), fetch them at that commit."""
+    same_names = old.get("names") == names.all_names()  # a new fork name: list the tree again
     head = _github_commit(source, old, timeout)
-    if head is None and folder is not None:
+    if head is None and folder is not None and same_names:
         return Download(unchanged=True, commit=old.get("commit", ""))
     sha, when, stamp = head or (old.get("commit", ""), old.get("upstream_date", ""), {})
-    if sha and sha == old.get("commit") and folder is not None:
+    if sha and sha == old.get("commit") and folder is not None and same_names:
         return Download(unchanged=True, commit=sha, upstream_date=when, stamps={"commit": stamp})
     tree = net.get(f"https://api.github.com/repos/{source.repo}/git/trees/{sha or source.branch}?recursive=1",
                    headers={"Accept": "application/vnd.github+json"}, timeout=timeout).json()  # fmt: skip
     if not isinstance(tree.get("tree"), list):
         raise FeedError("the repository listing has no tree")
     exclude = re.compile(source.exclude) if source.exclude else None
+    about = names.path_pattern()
     wanted = [
         e
         for e in tree["tree"]
         if e.get("type") == "blob"
-        and re.search("artex", e.get("path", ""), re.I)
+        and about.search(e.get("path", ""))
+        and not Path(e["path"]).name.upper().startswith(("LICENSE", "LICENCE", "COPYING"))
         and e["path"].lower().endswith(source.extensions)
         and not (exclude and exclude.search(e["path"]))
     ]
@@ -344,7 +372,12 @@ def _keys(parsed: Parsed) -> set[tuple[str, str]]:
     keys = {k for k in keys if k[0] in COUNTED}
     keys |= {("console", c["address"]) for c in parsed.consoles}
     for name, values in parsed.reference.items():
-        keys |= {(name, str(v)) for v in values}
+        if name == "warninglist":
+            keys |= {("warninglist", n) for n, _, _ in values["networks"]} | {
+                ("warninglist", d) for d in values["domains"]
+            }
+        else:
+            keys |= {(name, str(v)) for v in values}
     return keys
 
 
@@ -431,6 +464,7 @@ def _where(found: tuple[Path, str] | None, old: dict) -> str:
 
 def update_one(source: Source, timeout: float = TIMEOUT, *, into: Path | None = None) -> Line:
     """Download, validate and keep one source. Unchanged upstream changes nothing but fetched_at."""
+    names.reset()  # ThreatDefence or AOF may name a new fork
     folder = into or cache() / source.id
     found = (folder, "cache") if _has(folder) else folder_for(source) if into is None else None
     old_meta = meta(found[0]) if found else {}
@@ -458,6 +492,8 @@ def update_one(source: Source, timeout: float = TIMEOUT, *, into: Path | None = 
         "files": {**{k: v for k, v in got.stamps.items() if k != "commit"}},
         "commit_stamp": got.stamps.get("commit") or {},
     }  # fmt: skip
+    if source.kind == "repo":
+        staging_meta["names"] = names.all_names()  # the names its file paths were matched against
     if not source.repo and not got.commit:
         digest = hashlib.sha256()
         for name in sorted(got.files):

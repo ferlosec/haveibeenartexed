@@ -108,11 +108,91 @@ in [sources.md](sources.md). The address itself is never contacted.
 
 | Evidence | Weight |
 |---|---|
-| a console sighting in the last 30 days, not a honeypot; a console fingerprint in Shodan or Censys | strong infrastructure: ARTEX OPERATOR |
+| a console marker (page title, page HTML or favicon) on a scan from the last 30 days | strong infrastructure: ARTEX OPERATOR |
+| a listed console seen in the last 30 days at high confidence, or whose recorded title carries a strong marker, not a honeypot | strong infrastructure: ARTEX OPERATOR |
 | a listed ARTEX address at high confidence | strong intel: LIKELY ARTEX |
+| an auth realm, auth header or certificate marker; a probable title; a strong marker on a scan older than 30 days; a medium-confidence listed console | medium: POSSIBLE ARTEX alone |
 | a listed address at medium confidence; an older console sighting | medium or weak: POSSIBLE ARTEX |
-| an ARTEX port open, alone | weak, shown as the port's meaning, never the number |
+| an ARTEX port open, with no page recorded | weak, shown as the port's meaning, never the number |
+| an ARTEX port open, with another page recorded on it | context: the scanner saw the page, and it is not the console |
+| the same /24 and ASN as known consoles | context; one level up next to another ARTEX signal, never to ARTEX OPERATOR |
 | low-confidence or OTX-only listings, Tor exit, hosting, abuse reports | context |
+
+When no list has the address and no key that can look at it live is set (Shodan, Censys, FOFA,
+ZoomEye, Hunter.how, Netlas, ONYPHE, Criminal IP), the result says so under the verdict: a console
+that went up after the last published list is only visible to a live scan.
+
+### Console markers
+
+A console is identified by what it serves, not by its port. The markers are built on every update
+from the sources, never kept in the code:
+
+- **ThreatDefence `exposure/shodan-queries.csv`**, rows with `framework` artex. Each published query
+  is split into its positive terms: `http.title` a page title, `http.html` page HTML,
+  `http.favicon.hash` a favicon (one marker per hash in a list), `ssl.cert.subject.cn` a certificate
+  name, a quoted `realm="..."` a basic-auth realm, and a bare quoted header name a response header.
+  Negated terms are dropped. `title_contains`, when set, is a title too. A label ending in
+  "(probable)" is kept as a lower-confidence flag.
+- **CipherCortex `HOSTS.md`**: every host in the table is a console with the table's confidence
+  (`pivot-high` high, `pivot-medium` medium, `reported-*` the reported level). Hosts reported but
+  never seen serving a console are left as IP indicators. Titles in the "ARTEX tie" column add a
+  marker only when they read "<ARTEX or a fork name> — <ending>" and the ending is new, and those are
+  probable: the column also records whatever else the host served, such as "Welcome to nginx!".
+- **CipherCortex `iocs.csv`** `tls_cert_cn` rows about the ARTEX panel or console. Webshell and
+  loader headers in its `http_header` rows are not console markers and are not used here.
+
+Every service a scanner returns is matched: the Shodan and Censys host records, and FOFA, ZoomEye,
+Hunter.how, Netlas, ONYPHE and Criminal IP asked for the address. A title or HTML marker that starts
+or ends with a Latin letter needs a word boundary there, so `ARTEX` does not match inside `Kartexo`.
+Page title, page HTML and favicon markers are strong; auth realm, auth header and certificate markers
+are medium. A hit shows the scan date, the port, the marker and the source it came from. `-v` with
+`--update` prints the marker counts by type. The Sub2API gateway title, listed favicons, the reused
+certificate fingerprint and the console API routes are checked as before.
+
+With a key, `--update` also runs every marker through the engine as a search (Shodan pages through
+each published query as far as the key's plan allows), and keeps the hosts in the local console
+lists, so later lookups catch them offline.
+
+The current markers, generated from the sources by `scripts/gen_markers_table.py`:
+
+<!-- markers:start -->
+32 markers: 16 page title, 5 page HTML, 5 favicon hash, 3 auth realm, 1 response header, 2 certificate CN.
+
+| Marker | Type | Source | Confidence | Label |
+|---|---|---|---|---|
+| `-1898746557` | favicon hash | ThreatDefence agentic-attack-detections | strong | favicon |
+| `81682008` | favicon hash | ThreatDefence agentic-attack-detections | strong | favicon |
+| `-576220750` | favicon hash | ThreatDefence agentic-attack-detections | strong | favicon |
+| `-1356779733` | favicon hash | ThreatDefence agentic-attack-detections | strong | favicon |
+| `-397770841` | favicon hash | ThreatDefence agentic-attack-detections | strong | favicon |
+| `ARTEX` | page title | ThreatDefence agentic-attack-detections | strong | page title |
+| `自主渗透测试控制台` | page title | ThreatDefence agentic-attack-detections | strong | page title ending (Chinese) |
+| `Autonomous Penetration Testing Console` | page title | ThreatDefence agentic-attack-detections | strong | page title ending (English) |
+| `자율 침투 테스트 콘솔` | page title | ThreatDefence agentic-attack-detections | strong | page title ending (Korean) |
+| `LLM 驱动的自主渗透测试系统控制台` | page HTML | ThreatDefence agentic-attack-detections | strong | page description |
+| `AI 驱动的自主渗透测试平台` | page HTML | ThreatDefence agentic-attack-detections | strong | page description (AntiFox) |
+| `We are coming to root your server` | page HTML | ThreatDefence agentic-attack-detections | strong | page text (renamed build) |
+| `ScopeWeaver` | page title | ThreatDefence agentic-attack-detections | strong | ScopeWeaver title |
+| `FORANG` | page title | ThreatDefence agentic-attack-detections | strong | FORANG title |
+| `月落 + 渗透` | page title | ThreatDefence agentic-attack-detections | strong | YUELuo title |
+| `WSARTEX` | page title | ThreatDefence agentic-attack-detections | strong | WSARTEX title |
+| `自律型ペネトレーションテストコンソール` | page title | ThreatDefence agentic-attack-detections | strong | page title ending (Japanese) |
+| `自主滲透測試控制台` | page title | ThreatDefence agentic-attack-detections | strong | page title ending (Traditional Chinese) |
+| `Authorized operations console` | page HTML | ThreatDefence agentic-attack-detections | strong | Pojun description |
+| `LLM-driven autonomous penetration testing system` | page HTML | ThreatDefence agentic-attack-detections | strong | page description (English) |
+| `ARTEX` | auth realm | ThreatDefence agentic-attack-detections | medium (probable) | basic auth realm (probable) |
+| `X-Artex-Auth` | response header | ThreatDefence agentic-attack-detections | medium (probable) | auth header X-Artex-Auth |
+| `pojun` | auth realm | ThreatDefence agentic-attack-detections | medium (probable) | basic auth realm Pojun (probable) |
+| `antifox` | auth realm | ThreatDefence agentic-attack-detections | medium (probable) | basic auth realm AntiFox (probable) |
+| `artex.local` | certificate CN | ThreatDefence agentic-attack-detections | medium (probable) | certificate artex.local (probable) |
+| `Autonomous Pentest Console` | page title | CipherCortex artex-iocs | medium (probable) | console title in CipherCortex HOSTS.md (probable) |
+| `Autonomous security assessment console` | page title | CipherCortex artex-iocs | medium (probable) | console title in CipherCortex HOSTS.md (probable) |
+| `Console de teste de penetração autônomo` | page title | CipherCortex artex-iocs | medium (probable) | console title in CipherCortex HOSTS.md (probable) |
+| `IP 代理池` | page title | CipherCortex artex-iocs | medium (probable) | console title in CipherCortex HOSTS.md (probable) |
+| `mailops 控制台` | page title | CipherCortex artex-iocs | medium (probable) | console title in CipherCortex HOSTS.md (probable) |
+| `自主逆向分析控制台` | page title | CipherCortex artex-iocs | medium (probable) | console title in CipherCortex HOSTS.md (probable) |
+| `artex-panel` | certificate CN | CipherCortex artex-iocs | medium (probable) | certificate artex-panel (esentire.com) |
+<!-- markers:end -->
 
 ## Domains and URLs
 

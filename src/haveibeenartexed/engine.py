@@ -38,7 +38,8 @@ class Engine:
 
     def _ask(self, source: Source, kind: str, value: str) -> tuple[list[Signal], Asked, dict[str, str]]:
         try:
-            signals = source.lookup(kind, value, self.rules)
+            with net.lookups():
+                signals = source.lookup(kind, value, self.rules)
         except NoKey:
             return [], Asked(source.name, "skipped", "no key"), {}
         except net.SourceError as error:
@@ -69,7 +70,43 @@ class Engine:
         finish(finding)
         if target.kind == "ip":
             self._tor(finding)
+            self._neighbours(finding)
+            self._no_key(finding)
         return finding
+
+    def _neighbours(self, finding: Finding) -> None:
+        """Consoles in the same /24 and ASN: context, and one level up only next to another ARTEX signal."""
+        index = self.rules.index
+        address = finding.target.value
+        asn = finding.facts.get("asn", "")
+        near = index.neighbours(address, asn)
+        if not near:
+            return
+        shown = ", ".join(near[:5]) + (f" and {len(near) - 5} more" if len(near) > 5 else "")
+        short = f"same /24 and ASN as {len(near)} known ARTEX console{'s' if len(near) > 1 else ''}: {shown}"
+        signal = Signal("neighbouring ARTEX consoles", "context", "network",
+                        f"{short}. Operators rent neighbouring addresses, but so does everyone else on that "
+                        "provider: context only", "console lists", short=short,
+                        evidence={"neighbours": near, "asn": asn})  # fmt: skip
+        if finding.verdict != "possible artex":  # an operator verdict needs a console on this address
+            finding.signals.append(signal)
+            finish(finding)
+            return
+        signal.short = f"{short}, next to an ARTEX signal: one level up"
+        raise_one(finding, signal)
+
+    def _no_key(self, finding: Finding) -> None:
+        """Say why a live console can be missed: no list has the IP and no key can look at it."""
+        from . import scans
+
+        index = self.rules.index
+        address = finding.target.value
+        if index.ip(address) or index.console(address) or scans.live_checks() or not public_ip(address):
+            return
+        finding.notes.append(
+            "Not in any published ARTEX list. Live console checks need a scan-engine key "
+            "(Shodan, Censys, FOFA, ZoomEye…): see option 6."
+        )
 
     def _embedded(self, finding: Finding) -> None:
         """a.b.c.d.<service> resolves to a.b.c.d by construction: the IP check runs on it too."""

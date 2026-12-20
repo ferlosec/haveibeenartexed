@@ -192,6 +192,8 @@ indicator one confidence level; the same reporter seen through two feeds does no
 | [CipherCortex artex-iocs](https://github.com/CipherCortex/artex-iocs) | IPs, domains, URLs, hashes, user agents, consoles, shared services | none | MIT (snapshot ships) | daily |
 | [ThreatDefence agentic-attack-detections](https://github.com/ThreatDefence/agentic-attack-detections) | IPs, domains, URLs, hashes, user agents, consoles, shared services | none | MIT (snapshot ships) | daily |
 | [AOF User-Agent Tracker](https://github.com/SakshamInABox/aof-ua-tracker) | user agents | none | MIT (snapshot ships) | daily |
+| [Defensive Networks ARTEX IOC Feed](https://github.com/Defensive-Networks/ARTEX_IOC_FEED) | IPs, domains, URLs, hashes, consoles | none | CC BY-NC 4.0 with permission to defend your own organisation, cache only | daily |
+| [SecureDataSolutions artex-hunting-pack](https://github.com/SecureDataSolutions/artex-hunting-pack) | IPs, domains, URLs, hashes, user agents | none | MIT (snapshot ships) | daily |
 | [ReversingLabs ARTEX IOCs](https://www.reversinglabs.com/blog/threat-researchers-notebook-detection-strategies-for-artex-and-related-forks) | IPs, domains, URLs, hashes | none | ReversingLabs, cache only | daily |
 | [FBI FLASH-20261113-001](https://www.ic3.gov/csa/2026/261113.pdf) | IPs, domains, URLs, hashes, shared services | none | US government work, no copyright (snapshot ships) | daily |
 | [ThreatFox](https://threatfox.abuse.ch/browse/tag/ARTEX/) | IPs, domains, URLs, hashes | `ABUSECH_AUTH_KEY` | CC0-1.0 (snapshot ships) | daily |
@@ -214,13 +216,32 @@ indicator one confidence level; the same reporter seen through two feeds does no
 | Source | Provides | Key | Licence | Refresh |
 |---|---|---|---|---|
 | [Shodan](https://www.shodan.io) | IPs, consoles | `SHODAN_API_KEY` | Shodan terms, your account | per lookup |
-| [Censys](https://search.censys.io) | IPs, consoles | `CENSYS_API_ID + CENSYS_API_SECRET (or CENSYS_API_TOKEN)` | Censys terms, your account | per lookup |
 | [Shodan InternetDB](https://internetdb.shodan.io) | IPs, context | none | Shodan terms | per lookup |
 | [GreyNoise Community](https://viz.greynoise.io) | IPs, context | `GREYNOISE_API_KEY (optional)` | GreyNoise terms | per lookup |
 | [AbuseIPDB](https://www.abuseipdb.com) | IPs, context | `ABUSEIPDB_API_KEY` | AbuseIPDB terms, your account | per lookup |
 | [Spur](https://spur.us) | IPs, context | `SPUR_TOKEN` | Spur terms, your account | per lookup |
 | [AlienVault OTX lookup](https://otx.alienvault.com) | IPs, domains, URLs, hashes | `OTX_API_KEY (optional)` | OTX terms | per lookup |
 | [ThreatFox lookup](https://threatfox.abuse.ch) | IPs, domains, URLs, hashes | `ABUSECH_AUTH_KEY` | CC0-1.0 | per lookup |
+| [VirusTotal](https://www.virustotal.com) | IPs, domains, URLs, hashes | `VT_API_KEY` | VirusTotal terms, your account | per lookup |
+| [Hybrid Analysis](https://www.hybrid-analysis.com) | hashes | `HYBRID_ANALYSIS_API_KEY` | Hybrid Analysis terms, your account | per lookup |
+| [Triage (tria.ge)](https://tria.ge) | hashes | `TRIAGE_API_KEY` | Recorded Future Triage terms, your account | per lookup |
+| [YARAify](https://yaraify.abuse.ch) | hashes | `ABUSECH_AUTH_KEY` | CC0-1.0 | per lookup |
+| [Pulsedive](https://pulsedive.com) | IPs, domains, URLs | `PULSEDIVE_API_KEY` | Pulsedive terms, your account | per lookup |
+| [urlscan.io](https://urlscan.io) | IPs, domains, consoles | `URLSCAN_API_KEY` | urlscan.io terms, your account | per lookup |
+| [Validin](https://www.validin.com) | domains, consoles | `VALIDIN_API_KEY` | Validin terms, your account | per lookup |
+| [IPinfo](https://ipinfo.io) | IPs, context | `IPINFO_TOKEN (optional)` | IPinfo terms | per lookup |
+
+**Scan engines**: asked about each IP you check, and searched for ARTEX consoles on `--update`, with your keys.
+
+| Source | Provides | Key | Licence | Refresh |
+|---|---|---|---|---|
+| [Censys](https://search.censys.io) | IPs, consoles | `CENSYS_API_ID + CENSYS_API_SECRET (or CENSYS_API_TOKEN)` | Censys terms, your account | per lookup and --update |
+| [FOFA](https://en.fofa.info) | IPs, consoles | `FOFA_KEY` | FOFA terms, your account | per lookup and --update |
+| [ZoomEye](https://www.zoomeye.ai) | IPs, consoles | `ZOOMEYE_API_KEY` | ZoomEye terms, your account | per lookup and --update |
+| [Hunter.how](https://hunter.how) | IPs, consoles | `HUNTER_HOW_API_KEY` | Hunter.how terms, your account | per lookup and --update |
+| [Netlas](https://netlas.io) | IPs, consoles | `NETLAS_API_KEY` | Netlas terms, your account | per lookup and --update |
+| [ONYPHE](https://www.onyphe.io) | IPs, consoles | `ONYPHE_API_KEY` | ONYPHE terms, your account | per lookup and --update |
+| [Criminal IP](https://www.criminalip.io) | IPs, consoles | `CRIMINALIP_API_KEY` | Criminal IP terms, your account | per lookup and --update |
 
 **Reference lists**: context only, never an ARTEX verdict.
 
@@ -228,6 +249,8 @@ indicator one confidence level; the same reporter seen through two feeds does no
 |---|---|---|---|---|
 | [Tor bulk exit list](https://check.torproject.org) | context | none | Tor Project, cache only | daily |
 | [Tranco top sites](https://tranco-list.eu) | shared services | none | Tranco terms, cache only | weekly |
+| [agentic-ioc-audit](https://github.com/saiedatef/agentic-ioc-audit) | grades | none | MIT (snapshot ships) | weekly |
+| [MISP warninglists](https://github.com/MISP/misp-warninglists) | shared services, context | none | CC0-1.0 | weekly |
 | [Public Suffix List](https://publicsuffix.org) | context | none | MPL-2.0, shipped in the publicsuffixlist package | with the package |
 <!-- sources:end -->
 
@@ -240,31 +263,34 @@ data quality rules in [docs/rules.md](docs/rules.md).
 
 ## API keys
 
-None are required. Log triage, the server check and every bundled source work without keys. Keys
-add the abuse.ch feeds, OTX pulses, and the console fingerprints Shodan and Censys recorded, which
-are the strongest evidence for an IP.
+None are required. Log triage, the server check and every bundled source work without keys. Each
+key adds one service on its free tier: a feed, a per-value lookup, or a scan engine searched for
+ARTEX consoles. Option 6 shows which are set and where to get the rest.
 
-| Variable | Adds | Sign up |
+| Variable | Adds | Free key |
 |---|---|---|
-| `ABUSECH_AUTH_KEY` | ThreatFox, MalwareBazaar and URLhaus feeds and ThreatFox lookups | [auth.abuse.ch](https://auth.abuse.ch) (free) |
+| `ABUSECH_AUTH_KEY` | ThreatFox, MalwareBazaar and URLhaus feeds; ThreatFox and YARAify lookups | [auth.abuse.ch](https://auth.abuse.ch) |
 | `SHODAN_API_KEY` | console title, favicon and certificate per port; the published ARTEX Shodan queries | [account.shodan.io](https://account.shodan.io/register) |
-| `CENSYS_API_ID`, `CENSYS_API_SECRET` | the same from Censys, plus Censys threat labels (`CENSYS_API_TOKEN` for the Platform API) | [accounts.censys.io](https://accounts.censys.io/register) |
-| `OTX_API_KEY` | the OTX pulse feed (community: weak unless another source agrees); higher lookup limits | [otx.alienvault.com](https://otx.alienvault.com) (free) |
-| `ABUSEIPDB_API_KEY` | abuse report context | [abuseipdb.com](https://www.abuseipdb.com/register) (free) |
-| `GREYNOISE_API_KEY` | higher GreyNoise limits | optional |
-| `SPUR_TOKEN` | VPN, residential proxy and hosting context | paid |
+| `CENSYS_API_ID`, `CENSYS_API_SECRET` | the same from Censys, plus threat labels (`CENSYS_API_TOKEN` for the Platform API) | [accounts.censys.io](https://accounts.censys.io/register) |
+| `OTX_API_KEY` | the OTX pulse feed (community: weak unless another source agrees) | [otx.alienvault.com](https://otx.alienvault.com) |
+| `VT_API_KEY` | VirusTotal labels and tags; detections as context | [virustotal.com](https://www.virustotal.com/gui/join-us) |
+| `HYBRID_ANALYSIS_API_KEY`, `TRIAGE_API_KEY` | sandbox families and tags for hashes | [hybrid-analysis.com](https://www.hybrid-analysis.com/signup), [tria.ge](https://tria.ge/signup) |
+| `PULSEDIVE_API_KEY` | Pulsedive threats and risk | [pulsedive.com](https://pulsedive.com/register) |
+| `URLSCAN_API_KEY`, `VALIDIN_API_KEY` | page captures and passive DNS, as context | [urlscan.io](https://urlscan.io/user/signup), [validin.com](https://app.validin.com/signup) |
+| `FOFA_KEY`, `ZOOMEYE_API_KEY`, `HUNTER_HOW_API_KEY`, `NETLAS_API_KEY`, `ONYPHE_API_KEY`, `CRIMINALIP_API_KEY` | live console checks per IP, and console searches on `--update` | see [docs/sources.md](docs/sources.md#api-keys) |
+| `IPINFO_TOKEN`, `ABUSEIPDB_API_KEY`, `GREYNOISE_API_KEY`, `SPUR_TOKEN` | network context: ASN, hosting, VPN, abuse reports | see [docs/sources.md](docs/sources.md#api-keys) |
 | `GITHUB_TOKEN` | a higher GitHub API limit for the vendor repositories | optional |
 
 ```sh
 # Linux and WSL: add to ~/.bashrc or ~/.zshrc
+export VT_API_KEY="..."
 export ABUSECH_AUTH_KEY="..."
-export SHODAN_API_KEY="..."
 ```
 
 ```powershell
 # Windows: persists for new terminals
+setx VT_API_KEY "..."
 setx ABUSECH_AUTH_KEY "..."
-setx SHODAN_API_KEY "..."
 ```
 
 Or put them in `~/.config/haveibeenartexed/config.toml` (`%USERPROFILE%\.config\haveibeenartexed\config.toml`
@@ -272,12 +298,13 @@ on Windows), which keeps them out of your shell history:
 
 ```toml
 [keys]
+VT_API_KEY = "..."
 ABUSECH_AUTH_KEY = "..."
-SHODAN_API_KEY = "..."
 ```
 
-Only the value being checked is sent to an online lookup. Nothing from your logs or your server
-leaves the machine. More in [docs/sources.md](docs/sources.md#keys).
+Only the value being checked is sent to an online lookup, and answers are cached for 24 hours.
+Nothing from your logs or your server leaves the machine unless you pass `--online-lookups`. More
+in [docs/sources.md](docs/sources.md#api-keys).
 
 ## FAQ
 

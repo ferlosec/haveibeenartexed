@@ -1,0 +1,11 @@
+indicator,type,tier,category,ports,last_seen,slash24,announced_prefix,asn,as_name,source,notes
+192.0.2.60,ipv4,block,artex-infrastructure,,2026-11-25,192.0.2.0/24,,,,Partner threat intel,confidence High; updated 2026-11-25
+192.0.2.61,ipv4,block,artex-infrastructure,,2026-11-25,192.0.2.0/24,,,,Partner threat intel,confidence Medium; updated 2026-11-25
+192.0.2.62,ipv4,block,artex-console,80,2099-01-01,192.0.2.0/24,,,,Internet scan 2099-01-01,realm 'ARTEX' Console (Example Cloud)
+192.0.2.63,ipv4,compromised,victim-compromised-registry,5000,2026-11-29,192.0.2.0/24,,,,Internet scan 2026-11-29,open registry with ARTEX-pushed images
+192.0.2.64,ipv4,monitor,cloud-shared,,2026-11-20,192.0.2.0/24,,,,Wiz,Stolen credentials (shared cloud)
+198.51.100.64/28,cidr,block_ranges,artex-console-range,,2026-12-01,198.51.100.0/24,,,,Internet scan 2026-12-01 to 20,5 live ARTEX consoles in one range
+dn-panel.example.net,domain,block,artex-c2,,2026-12-01,,,,,Partner threat intel; Wiz,confidence High; C2 panel
+excluded.example.org,domain,block,artex-infrastructure,,2026-12-01,,,,,Partner threat intel,confidence High; keyword collision
+https://dn-panel.example.net/payload.sh,url,block,artex-payload-url,,2026-12-01,,,,,Partner threat intel,confidence Medium
+1f2e3d4c5b6a79881f2e3d4c5b6a79881f2e3d4c5b6a79881f2e3d4c5b6a7988,sha256,block,payload,,2026-12-01,,,,,Partner threat intel,confidence Low

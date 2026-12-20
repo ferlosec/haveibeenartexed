@@ -31,11 +31,9 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import quality
+from . import names, quality
 from .registry import Source
 
-FORKS = {"antifox": "AntiFox", "scopeweaver": "ScopeWeaver"}  # ARTEX forks, labelled as such
-FRAMEWORKS = {"artex", *FORKS}
 TRANCO_TOP = 10_000
 SCANNERS = {"censys", "shodan", "fofa", "zoomeye", "hunter", "netlas"}  # a scanner sighting is a pivot, not a report
 
@@ -59,12 +57,17 @@ class Parsed:
         if self.proxies:
             tally["proxy"] += len({p["address"] for p in self.proxies})
         for name, value in self.reference.items():
-            tally[name] += len(value)
+            if name == "warninglist":
+                tally["warninglist"] += len(value["networks"]) + len(value["domains"])
+            else:
+                tally[name] += len(value)
         return dict(tally)
 
     @property
     def usable(self) -> int:
-        return len(self.rows) + len(self.consoles) + len(self.proxies) + sum(len(v) for v in self.reference.values())
+        reference = sum(len(v["networks"]) + len(v["domains"]) if k == "warninglist" else len(v)
+                        for k, v in self.reference.items())  # fmt: skip
+        return len(self.rows) + len(self.consoles) + len(self.proxies) + reference
 
 
 def _family(kind: str) -> str:
@@ -120,7 +123,8 @@ def _flag(value: object) -> bool:
 
 
 def _is_artex(framework: str) -> bool:
-    return bool(FRAMEWORKS & set((framework or "").lower().split()))
+    """ARTEX or a fork the sources name (names.py), in a framework column such as 'artex' or 'cairn artex'."""
+    return bool(set(names.all_names()) & set((framework or "").lower().split()))
 
 
 NESTED = re.compile(r"\((?:[^()\\]|\\.)*[+*}]\)[+*{]")  # (a+)+ and the like: catastrophic backtracking
@@ -159,16 +163,61 @@ def _note(notes: str, key: str) -> str:
     return match.group(1).strip() if match else ""
 
 
+def host_tier(tier: str) -> str:
+    """HOSTS.md confidence: pivot-high high, pivot-medium medium, reported-<x> the reported confidence."""
+    tier = tier.strip().lower()
+    if tier.startswith("pivot-"):
+        return quality.confidence(tier.removeprefix("pivot-"))
+    return quality.confidence(tier.removeprefix("reported-").split("+")[0])
+
+
+def _hosts_md(folder: Path, source: Source, out: Parsed) -> set[str]:
+    """Consoles from CipherCortex HOSTS.md, with each host's confidence. Rows without '+pivot' or 'pivot-'
+    are reported IPs nobody saw serving a console: they are already IP indicators, so not consoles."""
+    from . import fingerprints
+
+    path = folder / "HOSTS.md"
+    if not path.is_file():
+        return set()
+    seen = set()
+    text = _text(path)
+    stamp = re.search(r"Last updated:\s*(\d{4}-\d{2}-\d{2})", text)
+    for h in fingerprints.host_rows(text):
+        seen.add(h["address"])
+        if not quality.ip(h["address"]):
+            out.dropped["malformed IP"] += 1
+            continue
+        if "pivot" not in h["tier"]:
+            out.dropped["reported host, no console seen (an IP indicator)"] += 1
+            continue
+        pivot = h["tie"].split(" — ", 1)[0]
+        out.consoles.append({
+            "address": h["address"], "port": h["ports"].split(",")[0].strip(), "ports": h["ports"],
+            "framework": "artex", "matched_on": pivot or h["tier"], "page_title": h["page_title"],
+            "asn": h["asn"], "org": h["org"], "country": h["country"], "last_seen": "",
+            "table_date": stamp.group(1) if stamp else "",
+            "honeypot": "yes" if "honeypot" in h["tie"].lower() else "", "confidence": host_tier(h["tier"]),
+            "tier": h["tier"], "source": "CipherCortex", "feed": source.id, "list": f"{source.name} HOSTS.md",
+        })  # fmt: skip
+    return seen
+
+
 def ciphercortex(folder: Path, source: Source) -> Parsed:
     header, rows = _csv(_need(folder, "iocs.csv"))
     if header != CC_HEADER:
         raise FeedError("unexpected columns in iocs.csv")
     out = Parsed()
+    in_table = _hosts_md(folder, source, out)
+    dates = {}
     for r in rows:
         if None in r or any(v is None for v in r.values()):
             raise FeedError("a row with the wrong number of columns in iocs.csv")
         kind, value = r.get("type", ""), (r.get("indicator") or "").strip()
         notes = r.get("notes", "")
+        if kind == "host" and value in in_table:
+            names = "|".join(quality.reporters(r.get("source_name", ""), r.get("source_url", "")))
+            dates[value] = (r.get("first_reported", ""), names)
+            continue
         if kind == "host":
             if quality.unconfirmed(notes):
                 out.dropped["ARTEX link unconfirmed or overlap only"] += 1
@@ -181,6 +230,7 @@ def ciphercortex(folder: Path, source: Source) -> Parsed:
                 "matched_on": _note(notes, "pivot") or r.get("confidence", ""), "page_title": _note(notes, "title"),
                 "asn": _note(notes, "asn"), "country": _note(notes, "cc"), "last_seen": r.get("first_reported", ""),
                 "honeypot": "yes" if "honeypot" in notes.lower() else "",
+                "confidence": host_tier(r.get("confidence", "")), "tier": r.get("confidence", ""),
                 "source": "|".join(quality.reporters(r.get("source_name", ""), r.get("source_url", ""))) or "Shodan",
                 "feed": source.id, "list": source.name,
             })  # fmt: skip
@@ -203,6 +253,11 @@ def ciphercortex(folder: Path, source: Source) -> Parsed:
             reporter="|".join(quality.reporters(r.get("source_name", ""), r.get("source_url", ""))),
             report_url=_first(r.get("source_url", "")), reported=r.get("first_reported") or r.get("added"), port=port,
         ))  # fmt: skip
+    for console in out.consoles:  # the table has no dates or reporter names: the host row's
+        seen, names = dates.get(console["address"], ("", ""))
+        console["last_seen"] = seen or console.pop("table_date", "")
+        console.pop("table_date", None)
+        console["source"] = names or console["source"]
     return out
 
 
@@ -285,18 +340,19 @@ def aof(folder: Path, source: Source) -> Parsed:
         raise FeedError("user-agents.json has no user_agents list")
     out = Parsed()
     for e in entries:
-        if not isinstance(e, dict) or str(e.get("tool", "")).lower() not in FRAMEWORKS:
+        if not isinstance(e, dict) or str(e.get("tool", "")).lower() not in names.all_names():
             continue
         if not set(e) >= AOF_KEYS or not str(e.get("ua") or "").strip():
             raise FeedError("a user-agent entry with missing fields")
         tool, ua = str(e["tool"]).lower(), str(e["ua"]).strip()
         pattern = safe_pattern(str(e.get("regex") or ""), ua) if _flag(e.get("wildcard")) or "*" in ua else ""
-        fork = f"{FORKS[tool]}, an ARTEX fork. " if tool in FORKS else ""
+        named = names.forks().get(tool) or next(iter(names.learn([str(e.get("notes") or "")]).values()), "")
+        fork = f"{named}, an ARTEX fork. " if named and ", an ARTEX fork" not in str(e.get("notes") or "") else ""
         generation = str(e.get("generation") or "")
         context = fork + str(e.get("notes") or "").strip() + (f" (generation: {generation})" if generation else "")
         out.rows.append(row(
             "user_agent", ua, quality.confidence(str(e.get("confidence") or "")), source.id, context=context.strip(),
-            actor=FORKS.get(tool, "ARTEX"), reporter="|".join(quality.reporters(str(e.get("source") or ""),
+            actor=named or "ARTEX", reporter="|".join(quality.reporters(str(e.get("source") or ""),
                                                                                 str(e.get("source_url") or ""))),
             report_url=e.get("source_url"), reported=e.get("first_seen"), pattern=pattern,
             heuristic="1" if _flag(e.get("heuristic")) else "",
@@ -714,10 +770,164 @@ def tranco_top(data: bytes, limit: int = TRANCO_TOP) -> str:
     return "".join(f"{rank},{name}\n" for name, rank in seen.items())
 
 
+# ---------------------------------------------------------------- B2. Defensive Networks, SecureDataSolutions
+
+DN_HEADER = ["indicator", "type", "tier", "category", "ports", "last_seen", "slash24", "announced_prefix", "asn",
+             "as_name", "source", "notes"]  # fmt: skip
+DN_TYPES = {"ipv4": "ipv4", "ipv6": "ipv6", "cidr": "", "domain": "domain", "url": "url", "sha256": "sha256",
+            "md5": "md5", "sha1": "sha1"}  # fmt: skip
+DN_OWN = re.compile(r"partner threat intel|internet scan", re.I)  # Defensive Networks' own data
+DN_TIER = {"block": "medium", "block_ranges": "medium", "monitor": "low", "compromised": "low"}
+
+
+def _dn_reporters(text: str) -> list[str]:
+    """'Partner threat intel; Wiz' -> ['Defensive Networks', 'Wiz']. A named public reporter keeps its name, so a
+    value Defensive Networks re-publishes from one report is still one reporter."""
+    out = []
+    for part in re.split(r"\s*;\s*", text or ""):
+        part = re.sub(r"\s+via\s+.*$", "", part).strip()
+        if part:
+            out.append("Defensive Networks" if DN_OWN.search(part) else part)
+    return list(dict.fromkeys(out)) or ["Defensive Networks"]
+
+
+def defensive_networks(folder: Path, source: Source) -> Parsed:
+    """data/iocs.csv, every indicator in the feed. Confidence comes from 'confidence High/Medium/Low' in the notes,
+    otherwise from the tier. Values in sources/exclusions.csv are never indexed. Compromised victim hosts (open
+    registries holding ARTEX-pushed images) are context: they are not ARTEX infrastructure."""
+    header, rows = _csv(_need(folder, "iocs.csv"))
+    if header != DN_HEADER:
+        raise FeedError("unexpected columns in iocs.csv")
+    _, excluded_rows = _csv(_need(folder, "exclusions.csv"))
+    excluded = {(r.get("indicator") or "").strip().lower() for r in excluded_rows}
+    out = Parsed()
+    site = source.homepage or source.site
+    for r in rows:
+        value, kind = (r.get("indicator") or "").strip(), (r.get("type") or "").strip().lower()
+        if value.lower() in excluded:
+            out.dropped["listed in the source's exclusions.csv"] += 1
+            continue
+        if kind not in DN_TYPES:
+            out.dropped[f"type {kind} not used"] += 1
+            continue
+        mapped = DN_TYPES[kind] or ("ipv6" if ":" in value else "ipv4")
+        notes, tier, category = r.get("notes") or "", (r.get("tier") or "").lower(), (r.get("category") or "")
+        stated = re.search(r"confidence\s+(high|medium|low)\b", notes, re.I)
+        level = stated.group(1).lower() if stated else DN_TIER.get(tier, "medium")
+        if "low-confidence" in category or tier in ("compromised", "monitor"):
+            level = "low"
+        reporters = _dn_reporters(r.get("source") or "")
+        seen = (r.get("last_seen") or "")[:10]
+        if category == "artex-console" and tier == "block" and quality.ip(value):
+            out.consoles.append({
+                "address": value, "port": (r.get("ports") or "").split(";")[0].split(",")[0].strip(),
+                "framework": "artex", "matched_on": notes[:120], "page_title": "", "asn": r.get("asn") or "",
+                "country": "", "last_seen": seen, "honeypot": "yes" if "honeypot" in notes.lower() else "",
+                "source": "|".join(reporters), "feed": source.id, "list": source.name,
+            })  # fmt: skip
+            continue
+        what = "compromised victim host, not ARTEX infrastructure: " if tier == "compromised" else ""
+        out.rows.append(row(mapped, value, level, source.id, context=f"{what}{category}: {notes}".strip(": "),
+                            reporter="|".join(reporters), report_url=site, reported=seen))  # fmt: skip
+    return out
+
+
+SDS_HEADER = ["indicator", "type", "category", "action", "confidence", "context", "campaign", "source", "source_url",
+              "first_seen", "last_seen"]  # fmt: skip
+SDS_TYPES = {"ipv4": "ipv4", "ipv6": "ipv6", "ipv4_range": "ipv4", "domain": "domain", "url": "url",
+             "sha256": "sha256", "sha1": "sha1", "md5": "md5", "user_agent": "user_agent",
+             "docker_image": "docker_image"}  # fmt: skip
+
+
+def securedatasolutions(folder: Path, source: Source) -> Parsed:
+    """iocs.csv of the hunting pack: the source column is the reporter, source_url the report."""
+    header, rows = _csv(_need(folder, "iocs.csv"))
+    if header[: len(SDS_HEADER)] != SDS_HEADER:
+        raise FeedError("unexpected columns in iocs.csv")
+    out = Parsed()
+    for r in rows:
+        kind = SDS_TYPES.get((r.get("type") or "").strip().lower())
+        value = (r.get("indicator") or "").strip()
+        if not kind:
+            out.dropped[f"type {r.get('type')} not used"] += 1
+            continue
+        context = "; ".join(x for x in (r.get("context"), r.get("campaign") and f"campaign: {r['campaign']}") if x)
+        out.rows.append(row(
+            kind, value, quality.confidence(r.get("confidence") or "", "low"), source.id, context=context,
+            reporter="|".join(quality.reporters(r.get("source") or "", r.get("source_url") or "")) or source.name,
+            report_url=_first(r.get("source_url") or "") or source.homepage, reported=r.get("first_seen") or "",
+        ))  # fmt: skip
+    return out
+
+
+# ---------------------------------------------------------------- G2. quality layers and warninglists
+
+AUDIT_KEYS = {"type", "value", "admiralty", "misp_warninglists", "expires", "use_tier", "trace_status"}
+
+
+def ioc_audit(folder: Path, source: Source) -> Parsed:
+    """indicators-graded.csv: no new indicators, only grades for rows other sources list, joined on (type, value).
+    Which warninglists mean hosting (a note) rather than a shared service is set in sources.toml."""
+    header, rows = _csv(_need(folder, "indicators-graded.csv"))
+    if not set(header) >= AUDIT_KEYS:
+        raise FeedError("unexpected columns in indicators-graded.csv")
+    hosting = tuple(source.extra.get("hosting_lists", []))
+    grades: dict[tuple[str, str], dict[str, object]] = {}
+    for r in rows:
+        kind, value = (r.get("type") or "").strip(), (r.get("value") or "").strip()
+        if not kind or not value:
+            continue
+        lists = [x.strip() for x in (r.get("misp_warninglists") or "").split(";") if x.strip()]
+        grades[(kind, quality.normal_value(kind, value))] = {
+            "admiralty": (r.get("admiralty") or "").strip(), "expires": (r.get("expires") or "").strip()[:10],
+            "use_tier": (r.get("use_tier") or "").strip(), "trace": (r.get("trace_status") or "").strip(),
+            "shared": [x for x in lists if not x.startswith(hosting)],
+            "hosting": [x for x in lists if x.startswith(hosting)],
+        }  # fmt: skip
+    out = Parsed()
+    out.reference["grades"] = grades
+    return out
+
+
+def misp_warninglists(folder: Path, source: Source) -> Parsed:
+    """MISP warninglists (one JSON file each): CIDR lists give networks, hostname lists give domains. Lists named
+    in hosting_lists are cloud ranges (a note on IP lookups); every other list marks a shared service."""
+    hosting = tuple(source.extra.get("hosting_lists", []))
+    networks: list[tuple[str, str, str]] = []
+    domains: dict[str, str] = {}
+    out = Parsed()
+    for path in sorted(folder.glob("*.json")):
+        try:
+            data = json.loads(_text(path))
+        except ValueError:
+            raise FeedError(f"{path.name} is not JSON") from None
+        name = path.stem
+        role = "hosting" if name.startswith(hosting) else "shared"
+        label = re.sub(r"^List of known\s+", "", str(data.get("name") or name))
+        label = re.sub(r"\s+(?:IP\s+)?(?:address\s+)?ranges?$|\s+IPs$", "", label, flags=re.I).strip() or name
+        kind = str(data.get("type") or "")
+        for item in data.get("list") or []:
+            item = str(item).strip().lower().rstrip(".")
+            if not item:
+                continue
+            if kind == "cidr":
+                try:
+                    networks.append((str(ipaddress.ip_network(item, strict=False)), label, role))
+                except ValueError:
+                    out.dropped["malformed CIDR in a warninglist"] += 1
+            elif kind in ("hostname", "string") and quality.kind_of(item.lstrip(".")) == "domain":
+                domains.setdefault(item.lstrip("."), label)
+    if not networks and not domains:
+        raise FeedError("no warninglist entries")
+    out.reference["warninglist"] = {"networks": networks, "domains": domains}
+    return out
+
+
 PARSERS: dict[str, Callable[[Path, Source], Parsed]] = {
     "ciphercortex": ciphercortex, "threatdefence": threatdefence, "aof": aof, "vendor_csv": vendor_csv,
     "fbi": fbi, "repo": repo, "threatfox": threatfox, "malwarebazaar": malwarebazaar, "urlhaus": urlhaus,
-    "otx": otx, "tor": tor, "tranco": tranco,
+    "otx": otx, "tor": tor, "tranco": tranco, "defensive_networks": defensive_networks,
+    "securedatasolutions": securedatasolutions, "ioc_audit": ioc_audit, "misp_warninglists": misp_warninglists,
 }  # fmt: skip
 
 

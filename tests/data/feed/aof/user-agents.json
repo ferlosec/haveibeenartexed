@@ -198,7 +198,7 @@
   },
   {
    "id": "antifox-scan/1.0",
-   "tool": "antifox",
+   "tool": "artex",
    "ua": "antifox-scan/1.0",
    "wildcard": false,
    "example": "",
@@ -210,7 +210,7 @@
    "first_seen": "2026-11-27",
    "source": "Terrace Networks",
    "source_url": "https://example.com/aof",
-   "notes": ""
+   "notes": "Scanner client of AntiFox (ARTEX fork), renamed from the upstream client"
   },
   {
    "id": "evil-(a+)+*",

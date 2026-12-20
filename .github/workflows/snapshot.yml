@@ -30,6 +30,10 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           XDG_CACHE_HOME: ${{ runner.temp }}/cache
         run: python scripts/feed_snapshot.py
+      - name: Refresh the console marker table
+        env:
+          XDG_CACHE_HOME: ${{ runner.temp }}/cache
+        run: python scripts/gen_markers_table.py
       - run: pytest -q
       - name: Pull request body
         run: |
@@ -49,5 +53,7 @@ jobs:
           commit-message: "Refresh bundled source snapshots"
           title: "Refresh bundled source snapshots"
           body-path: ${{ runner.temp }}/body.md
-          add-paths: src/haveibeenartexed/data/feed
+          add-paths: |
+            src/haveibeenartexed/data/feed
+            docs/detection.md
           labels: snapshot

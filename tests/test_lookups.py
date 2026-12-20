@@ -106,7 +106,7 @@ def test_sources_view_lists_every_registry_entry(every_source, rules_file):
     for source in registry.load():
         assert source.name in text
     assert "needs a key" in text and "ABUSECH_AUTH_KEY" in text
-    assert "3 IPs, 2 domains" in text  # FBI, by type
+    assert "IP 3 · dom 1" in text  # FBI: unique values in the merged index (one domain is a shared service)
 
 
 def test_update_lines_render_per_source():

@@ -14,8 +14,8 @@ from __future__ import annotations
 
 import re
 
+from . import names, quality
 from .models import Signal
-from .parsers import FORKS
 from .rules import Rules
 
 LEET = str.maketrans("4310572@$", "aeiostras")
@@ -43,7 +43,7 @@ def analyse(ua: str, rules: Rules) -> list[Signal]:
             short = f"user agent starts with {ind.value}"
         else:
             short = "generic client named in a feed" if ind.generic else "known ARTEX user agent"
-        if ind.actor in FORKS.values() and not ind.generic:
+        if ind.actor in names.forks().values() and not ind.generic:
             short += f" ({ind.actor}, an ARTEX fork)"
         signal = ind.signal("ARTEX user agent in the feed", "identity", short, index.today)
         caveat = index.caveat(ind.value)
@@ -82,15 +82,14 @@ def _regexes(ua: str, rules: Rules) -> list[Signal]:
 def _names(ua: str, rules: Rules) -> list[Signal]:
     """A framework name anywhere in the string, plain or disguised."""
     out = []
-    low, squashed = ua.lower(), squash(ua)
     for entry in rules.get("user_agent"):
         token = entry["pattern"]
-        if token.lower() in low:
+        if quality.token(token).search(ua):
             out.append(Signal("framework user agent", "medium", "identity",
                               f"names {entry['framework']}. Spoofable: proves only that the request carried the name",
                               "ua rules", short=f"user agent names {entry['framework']}",
                               evidence={"token": token}))  # fmt: skip
-        elif squash(token) in squashed:
+        elif quality.disguised(token).search(ua):
             out.append(Signal("disguised framework name", "medium", "identity",
                               f"'{token}' written with separators or digit swaps, which hides it from plain matching",
                               "heuristic", short=f"user agent hides the name {token}",

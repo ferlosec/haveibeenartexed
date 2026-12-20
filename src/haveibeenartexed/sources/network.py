@@ -94,3 +94,26 @@ class Spur(Source):
                            "a rented server with no VPN or proxy: could be the operator's own box",
                            self.name, url, "hosting provider, no proxy")]  # fmt: skip
         return []
+
+
+class IPinfo(Source):
+    """ASN, organisation and hosting or VPN context. Context only; works without a token at a low limit."""
+
+    name, title, site = "ipinfo", "IPinfo", "https://ipinfo.io"
+    kinds = ("ip",)
+    key_name = "ipinfo"
+    signup = "https://ipinfo.io/signup"
+
+    def lookup(self, kind: str, value: str, rules: Rules) -> list[Signal]:
+        token = self.key()
+        data = net.get(f"https://ipinfo.io/{value}/json", params={"token": token} if token else None).json()
+        org = str(data.get("org") or "")
+        asn, _, name = org.partition(" ")
+        self._facts = {k: v for k, v in (("asn", asn if asn.startswith("AS") else ""), ("org", name or org)) if v}
+        privacy = data.get("privacy") or {}
+        flags = [k for k in ("vpn", "proxy", "tor", "relay", "hosting") if privacy.get(k)]
+        if flags:
+            self._facts["network"] = ", ".join(flags)
+            return [Signal("network type", "context", "network", f"IPinfo: {', '.join(flags)}", self.name,
+                           f"https://ipinfo.io/{value}", f"IPinfo: {', '.join(flags)}")]  # fmt: skip
+        return []

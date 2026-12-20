@@ -73,6 +73,7 @@ class Finding:
     signals: list[Signal] = field(default_factory=list)
     asked: list[Asked] = field(default_factory=list)
     facts: dict[str, str] = field(default_factory=dict)  # asn, org, network, first_seen, last_seen
+    notes: list[str] = field(default_factory=list)  # shown under the verdict
 
     def as_dict(self) -> dict[str, Any]:
         return asdict(self)

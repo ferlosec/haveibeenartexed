@@ -23,7 +23,7 @@ import sys
 from rich.console import Console
 from rich.text import Text
 
-from . import __version__, art, feed, inside, logs, menu, ranges, render, report, shodan
+from . import __version__, art, feed, fingerprints, inside, logs, menu, ranges, render, report, scans, shodan
 from .engine import Engine
 from .palette import OK, SOFT, WEIGHT
 from .rules import load, reindex
@@ -130,9 +130,19 @@ def parser() -> argparse.ArgumentParser:
                          help="every source: status, last update, rows by type and the key it needs")  # fmt: skip
     sources.add_argument("--update", action="store_true", help="update every source now, with what changed")
     sources.add_argument("--shodan", action="store_true",
-                         help="with --update: also run the published ARTEX Shodan queries with your key "
-                              "(uses query credits)")  # fmt: skip
+                         help="kept for scripts: --update already runs the ARTEX Shodan queries when "
+                              "SHODAN_API_KEY is set (uses query credits)")  # fmt: skip
+    sources.add_argument(
+        "--scans",
+        action="store_true",
+        help="kept for scripts: --update already searches every scan engine you have a key for",
+    )
     sources.add_argument("--offline", action="store_true", help="indicators and local analysis only, no lookups")
+    sources.add_argument(
+        "--online-lookups",
+        action="store_true",
+        help="let log triage and the server check send addresses to online services (off by default)",
+    )
     sources.add_argument("--only", metavar="NAMES", help="comma-separated source names to ask, such as shodan,censys")
     sources.add_argument("--rules", metavar="FILE", help="another local rules file")
     sources.add_argument("--dump-iocs", metavar="FILE",
@@ -169,6 +179,8 @@ def main(argv: list[str] | None = None) -> int:
             args.ip = str(ipaddress.ip_address(args.ip.strip()))
         except ValueError:
             p.error(f"--ip needs an IP address, such as --ip 198.51.100.23, not {args.ip!r}")
+    if args.scans and not args.update:
+        p.error("--scans works with --update: haveibeenartexed --update --scans")
     if args.shodan and not args.update:
         p.error("--shodan works with --update: haveibeenartexed --update --shodan")
     if args.include_context and not args.dump_iocs:
@@ -182,6 +194,8 @@ def main(argv: list[str] | None = None) -> int:
         console.print(Text.assemble(("[!] ", WEIGHT["strong"]), str(error)))
         return 3
     engine = Engine(rules, offline=args.offline, only=set(args.only.split(",")) if args.only else None)
+    # Log lines and server findings are your data: they reach online services only with --online-lookups.
+    private = engine if args.online_lookups else Engine(rules, offline=True)
 
     if args.guide:
         render.guide(console)
@@ -202,10 +216,22 @@ def main(argv: list[str] | None = None) -> int:
             console.print(Text.assemble(("[!] ", WEIGHT["medium"]), "--update needs the network; drop --offline"))
             return 3
         result = feed.update()
+        rules = reindex(rules)  # the sweeps use the markers the update just built
+        if args.verbose:
+            markers = fingerprints.load(rules)
+            console.print(Text(f"    console markers: {len(markers)} ({fingerprints.counts(markers)})", style=SOFT))
         refreshed = None
-        if args.shodan:
+        if shodan.key():
             console.print(Text(f"    {shodan.WARNING}", style=WEIGHT["medium"]))
             refreshed = shodan.refresh()
+        elif args.shodan:
+            console.print(Text.assemble(("[!] ", WEIGHT["medium"]), "--shodan: no SHODAN_API_KEY set"))
+        if scans.configured():
+            console.print(Text(f"    {scans.WARNING}", style=WEIGHT["medium"]))
+            for scan in scans.refresh(rules):
+                console.print(Text(f"    {scan.message}", style=SOFT))
+        elif args.scans:
+            console.print(Text.assemble(("[!] ", WEIGHT["medium"]), "no scan-engine key set: see option 6"))
         ok = render.update_result(console, result, shodan=refreshed)
         console.print(render.rules_line(reindex(rules)))
         return 0 if ok else 3
@@ -227,7 +253,7 @@ def main(argv: list[str] | None = None) -> int:
         values = [sys.stdin.read()]
     nothing = not (values or args.ua or args.file or args.demo or args.server or args.ranges)
     if nothing and sys.stdin.isatty():
-        return menu.run(console, engine, verbose=args.verbose)
+        return menu.run(console, engine, verbose=args.verbose, online_lookups=args.online_lookups)
     feed.auto(offline=args.offline)  # the daily refresh, in the background: this run uses the cached copy
     if nothing:
         values = [sys.stdin.read()]
@@ -237,7 +263,7 @@ def main(argv: list[str] | None = None) -> int:
         if not args.json:
             console.print(Text(logs.DEMO_LINE, style=SOFT))
         text, source = logs.read(str(logs.DEMO))
-        results.append(logs.analyse(text, rules, source=source, engine=engine, ip=args.ip))
+        results.append(logs.analyse(text, rules, source=source, engine=private, ip=args.ip))
     for path in args.file:
         try:
             text, source = logs.read(path)
@@ -245,9 +271,9 @@ def main(argv: list[str] | None = None) -> int:
             console.print(Text.assemble(("[!] ", WEIGHT["strong"]), f"cannot read {path}: {error.strerror or error}"))
             console.print(Text("    -f takes a log file or a folder of logs; quote paths with spaces", style=SOFT))
             return 3
-        results.append(logs.analyse(text, rules, source=source, engine=engine, ip=args.ip))
+        results.append(logs.analyse(text, rules, source=source, engine=private, ip=args.ip))
     if args.server:
-        results.append(inside.check(args.root, rules, engine=engine))
+        results.append(inside.check(args.root, rules, engine=private))
     range_result = ranges.check(args.ranges, engine) if args.ranges else None
     targets = [classify(v, hint="user_agent") for v in args.ua]
     for value in values:
@@ -255,9 +281,9 @@ def main(argv: list[str] | None = None) -> int:
     for target in targets:
         if target.kind == "log" and target.note == "file":  # a log file named without -f
             text, source = logs.read(target.value)
-            results.append(logs.analyse(text, rules, source=source, engine=engine, ip=args.ip))
+            results.append(logs.analyse(text, rules, source=source, engine=private, ip=args.ip))
         elif target.kind == "log":
-            results.append(logs.analyse(target.value, rules, source="stdin", engine=engine, ip=args.ip))
+            results.append(logs.analyse(target.value, rules, source="stdin", engine=private, ip=args.ip))
         elif target.kind == "unknown":
             console.print(Text.assemble(("[!] ", WEIGHT["medium"]), f"{target.value}: {target.note}"))
         else:

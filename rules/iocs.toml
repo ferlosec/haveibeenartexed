@@ -214,9 +214,9 @@ verified = false
 [console]
 ports = [8787, 8788, 8790]    # console, traffic proxy, Sub2API gateway; weak on their own
 second_port_title = "Sub2API"  # "Sub2API – AI API Gateway", strong
-page_title = ""                # TODO: from the Censys detection query
-favicon = ""                   # TODO: the console favicon fingerprint, as Shodan records it
-certificate = ""               # TODO: the self-signed cert reused on 202 hosts (SOCRadar)
+# Page title, page HTML, favicon, auth realm, header and certificate name markers are built from the
+# sources on every update (fingerprints.py), not kept here.
+certificate = ""               # TODO: SHA-256 of the self-signed cert reused on 202 hosts (SOCRadar)
 censys_labels = ["ARTEX", "ScopeWeaver"]
 # Console API routes. Used only by the console fingerprint check, on page HTML a scanner recorded,
 # never in log triage: legitimate apps have routes with the same names.

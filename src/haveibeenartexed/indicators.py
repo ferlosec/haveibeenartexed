@@ -66,6 +66,9 @@ class Indicator:
     wildcard: bool = False
     legit: str = ""  # a source's note that the binary is legitimate: the hash also matches clean copies
     raised: bool = False  # independent reporters agreed: one level up
+    grade: str = ""  # Admiralty grade from agentic-ioc-audit, such as B2
+    grade_expired: str = ""  # the audit's expiry date, when it has passed: one confidence level lower
+    hosting: str = ""  # a cloud-range warninglist the address sits in: a note, never a verdict
 
     # ------------------------------------------------------------ the old names
 
@@ -136,6 +139,12 @@ class Indicator:
             out["guard"] = "heuristic pattern: needs a second signal"
         if self.legit:
             out["legit"] = f"the source notes a legitimate binary, so clean copies match too: {self.legit}"
+        if self.grade:
+            out["grade"] = f"graded {self.grade} by agentic-ioc-audit"
+        if self.grade_expired:
+            out["expired"] = f"expired {self.grade_expired} (agentic-ioc-audit): one confidence level lower"
+        if self.hosting:
+            out["hosting"] = f"in {self.hosting} ranges (MISP warninglist)"
         return {**out, **extra}
 
     def signal(self, name: str, family: str, short: str, today: str, **extra: Any) -> Signal:
@@ -252,6 +261,7 @@ class Index:
     request: list[tuple[re.Pattern[str], Indicator]] = field(default_factory=list)  # uri, string, file name
     logins: list[Indicator] = field(default_factory=list)  # login-name prefixes
     consoles: dict[str, list[dict[str, str]]] = field(default_factory=dict)
+    markers: tuple = ()  # ARTEX console markers, from the sources (fingerprints.py)
     proxies: dict[str, list[dict[str, str]]] = field(default_factory=dict)
     tor: frozenset[str] = frozenset()
     tranco: dict[str, int] = field(default_factory=dict)
@@ -260,6 +270,9 @@ class Index:
     generic_agents: tuple[str, ...] = ()
     feed: Feed = field(default_factory=Feed)
     local_count: int = 0
+    # MISP warninglists: (version, prefix length) -> network address -> (list name, "shared" or "hosting")
+    warn_networks: dict[tuple[int, int], dict[int, tuple[str, str]]] = field(default_factory=dict)
+    warn_domains: dict[str, str] = field(default_factory=dict)
 
     @classmethod
     def build(cls, feed: Feed, raw: dict[str, Any], today: str | None = None) -> Index:
@@ -291,8 +304,63 @@ class Index:
         for row in feed.proxies:
             if row.get("address", "").lower() not in index.suppressed:
                 index.proxies.setdefault(row["address"], []).append(row)
+        index.markers = tuple(feed.markers)
+        index._grade(feed.grades)
+        index._warninglists(feed.warninglist)
         index._compile()
         return index
+
+    def _grade(self, grades: dict[tuple[str, str], dict]) -> None:
+        """agentic-ioc-audit: the grade on hits, one level lower past its expiry, warninglist hits as context."""
+        for (kind, value), g in grades.items():
+            ind = self.exact.get(kind, {}).get(value)
+            if ind is None:
+                continue
+            changes: dict[str, Any] = {"grade": str(g.get("admiralty") or "")}
+            expires = str(g.get("expires") or "")
+            if expires and expires < self.today:
+                changes["confidence"] = quality.lower(ind.confidence)
+                changes["grade_expired"] = expires
+            shared = list(g.get("shared") or [])
+            if shared and kind == "domain":
+                changes["service"] = (*ind.service, f"the {shared[0]} warninglist via agentic-ioc-audit")
+            elif shared:
+                changes["confidence"] = "low"
+                changes["contexts"] = (*ind.contexts, f"on the {shared[0]} warninglist (agentic-ioc-audit): "
+                                                      "shared, context only")  # fmt: skip
+            if g.get("hosting"):
+                changes["hosting"] = ", ".join(g["hosting"])
+            self.exact[kind][value] = replace(ind, **changes)
+
+    def _warninglists(self, lists: dict) -> None:
+        for text, name, role in lists.get("networks", []):
+            try:
+                net = ipaddress.ip_network(text, strict=False)
+            except ValueError:
+                continue
+            bucket = self.warn_networks.setdefault((net.version, net.prefixlen), {})
+            current = bucket.get(int(net.network_address))
+            if current is None or (current[1] == "hosting" and role == "shared"):  # shared wins
+                bucket[int(net.network_address)] = (name, role)
+        self.warn_domains = dict(lists.get("domains", {}))
+
+    def warninglist(self, address: str) -> tuple[str, str] | None:
+        """(list name, role) for an address in a MISP warninglist range; shared lists before hosting ones."""
+        try:
+            ip = ipaddress.ip_address(address)
+        except ValueError:
+            return None
+        found = None
+        for (version, length), bucket in self.warn_networks.items():
+            if version != ip.version:
+                continue
+            mask = ((1 << ip.max_prefixlen) - 1) ^ ((1 << (ip.max_prefixlen - length)) - 1)
+            hit = bucket.get(int(ip) & mask)
+            if hit and (found is None or hit[1] == "shared"):
+                found = hit
+                if hit[1] == "shared":
+                    break
+        return found
 
     def _locals(self, raw: dict[str, Any]) -> None:
         """Local rules replace any feed entry with the same value."""
@@ -391,6 +459,10 @@ class Index:
                 who = ind.service[0]
                 return Shared("source", f"service ARTEX agents are reported to use (legitimate per {who})", name,
                               by=ind.service)  # fmt: skip
+        for name in [host, *quality.parents(host)]:
+            listed = self.warn_domains.get(name)
+            if listed:
+                return Shared("warninglist", f"well-known service ({listed}, MISP warninglist)", name)
         top = quality.registered(host)
         rank = self.tranco.get(top)
         if rank and rank <= TRANCO_SHARED:
@@ -419,7 +491,9 @@ class Index:
         found += [p for p in self.ua_prefixes if low.startswith(p.value.lower()) and p is not exact]
         if not found:
             sample = value.strip()[:UA_MAX]
-            hits = [i for rx, i in self.ua_patterns if rx.search(sample)]
+            # A name next to a '*' ('*ARTEX*') must be a whole token: 'haveibeenartexed' is not ARTEX.
+            hits = [i for rx, i in self.ua_patterns if rx.search(sample)
+                    and all(quality.token(n).search(sample) for n in quality.names_in_wildcard(i.value))]  # fmt: skip
             found += sorted(hits, key=lambda i: (i.heuristic, -RANK.get(i.confidence, 0)))[:2]
         return found
 
@@ -442,6 +516,34 @@ class Index:
         real = [r for r in rows if (r.get("honeypot") or "").lower() not in ("yes", "true", "1")]
         pool = real or rows
         return max(pool, key=lambda r: r.get("last_seen") or "")
+
+    def neighbours(self, address: str, asn: str = "") -> list[str]:
+        """Consoles in the same IPv4 /24 and the same ASN as the address. Both ASNs must be known."""
+        try:
+            ip = ipaddress.ip_address(address)
+        except ValueError:
+            return []
+        if ip.version != 4:
+            return []
+        by24 = getattr(self, "_by24", None)
+        if by24 is None:
+            by24 = {}
+            for a in self.consoles:
+                if a.count(".") == 3:
+                    by24.setdefault(a.rsplit(".", 1)[0], []).append(a)
+            self._by24 = by24
+        want = asn.upper().removeprefix("AS")
+        if not want:
+            return []
+        out = []
+        for other in by24.get(address.rsplit(".", 1)[0], []):
+            if other == address:
+                continue
+            theirs = {(r.get("asn") or "").upper().removeprefix("AS") for r in self.consoles[other]} - {""}
+            if want not in theirs:
+                continue
+            out.append(other)
+        return sorted(out, key=lambda a: int(a.rsplit(".", 1)[1]))
 
     def recent(self, seen: str) -> bool:
         try:
@@ -484,6 +586,41 @@ class Index:
         tally["user_agent"] = len(self.exact.get("user_agent", {})) + len(self.ua_patterns)
         return tally
 
+    def per_source(self) -> tuple[dict[str, Counter], dict[str, Counter]]:
+        """Unique indicators each source contributes to the merged index, by family, and how many of those
+        no other source lists. Duplicate rows and values several feeds share count once per source."""
+        listed: dict[str, Counter] = {}
+        only: dict[str, Counter] = {}
+
+        def add(feeds: set[str], family: str) -> None:
+            for feed_id in feeds:
+                listed.setdefault(feed_id, Counter())[family] += 1
+                if len(feeds) == 1:
+                    only.setdefault(feed_id, Counter())[family] += 1
+
+        families = {"ipv4": "ip", "ipv6": "ip", "domain": "domain", "url": "url", "user_agent": "user_agent",
+                    **{k: "hash" for k in HASHES}}  # fmt: skip
+        for kind, family in families.items():
+            for ind in self.exact.get(kind, {}).values():
+                if not (kind == "domain" and self._shared_listing(ind)):
+                    add(set(ind.feeds), family)
+        for _, ind in self.networks:
+            add(set(ind.feeds), "ip")
+        for ind in self.wildcards.values():
+            if not ind.service:
+                add(set(ind.feeds), "domain")
+        for _, ind in self.ua_patterns:
+            add(set(ind.feeds), "user_agent")
+        for address in self.consoles.keys() | self.proxies.keys():
+            rows = self.consoles.get(address, []) + self.proxies.get(address, [])
+            add({r.get("feed", "") for r in rows if r.get("feed")}, "console")
+        return listed, only
+
+    def contributing(self) -> list[str]:
+        """Source ids with at least one indicator in the merged index (not local rules)."""
+        listed, _ = self.per_source()
+        return [f for f, n in listed.items() if f != "local" and sum(n.values())]
+
     @property
     def user_agents(self) -> int:
         return self.totals()["user_agent"]
@@ -496,7 +633,7 @@ class Index:
         """'9,812 ARTEX indicators from 9 sources (4,120 IPs, 3,754 consoles, 61 domains, 24 URLs, 470 hashes,
         180 user agents), updated 2026-12-20'."""
         t = self.totals()
-        sources = len(self.feed.names)
+        sources = len(self.contributing())
         names = (
             ("ip", "IP", "IPs"),
             ("console", "console", "consoles"),
