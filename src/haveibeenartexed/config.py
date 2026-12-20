@@ -19,8 +19,6 @@ hybrid_analysis = "..."  # HYBRID_ANALYSIS_API_KEY
 triage = "..."           # TRIAGE_API_KEY    (tria.ge)
 pulsedive = "..."        # PULSEDIVE_API_KEY
 urlscan = "..."          # URLSCAN_API_KEY
-fofa = "..."             # FOFA_KEY
-zoomeye = "..."          # ZOOMEYE_API_KEY
 hunter_how = "..."       # HUNTER_HOW_API_KEY
 netlas = "..."           # NETLAS_API_KEY
 onyphe = "..."           # ONYPHE_API_KEY
@@ -60,8 +58,6 @@ NAMES = {
     "TRIAGE_API_KEY": "triage",
     "PULSEDIVE_API_KEY": "pulsedive",
     "URLSCAN_API_KEY": "urlscan",
-    "FOFA_KEY": "fofa",
-    "ZOOMEYE_API_KEY": "zoomeye",
     "HUNTER_HOW_API_KEY": "hunter_how",
     "NETLAS_API_KEY": "netlas",
     "ONYPHE_API_KEY": "onyphe",

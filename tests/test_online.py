@@ -99,10 +99,10 @@ def test_queries_become_fingerprints_per_engine():
     assert title.terms == (("title", "Example Console"),)
     icons = F.parse_query("favicon", "http.favicon.hash:111,-222")
     assert [fp.terms for fp in icons] == [(("favicon", "111"),), (("favicon", "-222"),)]
-    assert F.translate("fofa", title) == 'title="Example Console"'
+    assert F.translate("netlas", title) == 'http.title:"Example Console"'
     assert F.translate("hunter_how", title) == 'web.title="Example Console"'
     assert F.translate("onyphe", title) == 'category:datascan app.http.title:"Example Console"'
-    assert F.translate("fofa", icons[0]) == 'icon_hash="111"'
+    assert F.translate("shodan", icons[0]) == "http.favicon.hash:111,-222"  # the published query as written
     assert F.translate("criminalip", icons[0]) is None  # no favicon filter there: skipped
 
 
@@ -120,26 +120,28 @@ def test_scan_hosts_become_console_rows(monkeypatch, rules):
     from haveibeenartexed import feed, scans
     from haveibeenartexed.fingerprints import Fingerprint
 
-    monkeypatch.setenv("FOFA_KEY", "k")
+    monkeypatch.setenv("NETLAS_API_KEY", "k")
     monkeypatch.setenv("URLSCAN_API_KEY", "k")
     monkeypatch.setattr(scans.fingerprints, "load", lambda r=None: [Fingerprint("page title", (("title", "X"),))])
-    monkeypatch.setitem(scans.ENGINES, "fofa", ("FOFA_KEY", lambda key, q: [scans.Hit("198.51.100.77", "443", "X")]))
+    monkeypatch.setitem(
+        scans.ENGINES, "netlas", ("NETLAS_API_KEY", lambda key, q: [scans.Hit("198.51.100.77", "443", "X")])
+    )
     monkeypatch.setitem(scans.ENGINES, "urlscan", ("URLSCAN_API_KEY", lambda key, q: [scans.Hit("198.51.100.78")]))
     reports = {r.engine: r for r in scans.refresh(rules)}
-    assert reports["fofa"].new == 1 and reports["urlscan"].new == 1
-    assert "1 of 1 queries, 1 hosts, +1 new" in reports["fofa"].message
+    assert reports["netlas"].new == 1 and reports["urlscan"].new == 1
+    assert "1 of 1 queries, 1 hosts, +1 new" in reports["netlas"].message
     rows = {r["address"]: r for r in feed.load().consoles if r.get("feed") == "scans"}
-    assert rows["198.51.100.77"]["list"] == "seen by your scans" and rows["198.51.100.77"]["source"] == "FOFA"
+    assert rows["198.51.100.77"]["list"] == "seen by your scans" and rows["198.51.100.77"]["source"] == "Netlas"
     assert rows["198.51.100.78"]["list"] == "seen by your urlscan" and rows["198.51.100.78"]["context"] == "yes"
     again = {r.engine: r for r in scans.refresh(rules)}
-    assert again["fofa"].new == 0  # known hosts are not new twice
+    assert again["netlas"].new == 0  # known hosts are not new twice
 
 
 def test_a_rejected_key_stops_that_engine(monkeypatch, rules):
     from haveibeenartexed import net, scans
     from haveibeenartexed.fingerprints import Fingerprint
 
-    monkeypatch.setenv("FOFA_KEY", "bad")
+    monkeypatch.setenv("NETLAS_API_KEY", "bad")
     fps = [Fingerprint(f"t{n}", (("title", f"T{n}"),)) for n in range(3)]
     monkeypatch.setattr(scans.fingerprints, "load", lambda r=None: fps)
     calls = []
@@ -148,8 +150,8 @@ def test_a_rejected_key_stops_that_engine(monkeypatch, rules):
         calls.append(query)
         raise net.SourceError("key rejected (401)")
 
-    monkeypatch.setitem(scans.ENGINES, "fofa", ("FOFA_KEY", rejected))
-    [report] = scans.refresh(rules, only=["fofa"])
+    monkeypatch.setitem(scans.ENGINES, "netlas", ("NETLAS_API_KEY", rejected))
+    [report] = scans.refresh(rules, only=["netlas"])
     assert len(calls) == 1 and report.ran == 0 and "no query ran" in report.message
 
 

@@ -476,28 +476,6 @@ note = "ASN, hosting and VPN context; works without a token at a low limit"
 # engine's syntax as a search. Hosts go to the list seen by your scans.
 
 [[source]]
-id = "fofa"
-name = "FOFA"
-kind = "lookup"
-provides = ["ip", "console"]
-key_env = ["FOFA_KEY"]
-homepage = "https://en.fofa.info"
-signup = "https://en.fofa.info"
-licence = "FOFA terms, your account"
-note = "console fingerprints: title, body, favicon and certificate"
-
-[[source]]
-id = "zoomeye"
-name = "ZoomEye"
-kind = "lookup"
-provides = ["ip", "console"]
-key_env = ["ZOOMEYE_API_KEY"]
-homepage = "https://www.zoomeye.ai"
-signup = "https://www.zoomeye.ai"
-licence = "ZoomEye terms, your account"
-note = "console fingerprints: title, body, favicon and certificate"
-
-[[source]]
 id = "hunter_how"
 name = "Hunter.how"
 kind = "lookup"

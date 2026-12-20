@@ -35,7 +35,7 @@ from . import names, quality
 from .registry import Source
 
 TRANCO_TOP = 10_000
-SCANNERS = {"censys", "shodan", "fofa", "zoomeye", "hunter", "netlas"}  # a scanner sighting is a pivot, not a report
+SCANNERS = {"censys", "shodan", "hunter", "netlas"}  # a scanner sighting is a pivot, not a report
 
 
 class FeedError(Exception):

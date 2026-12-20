@@ -118,8 +118,8 @@ in [sources.md](sources.md). The address itself is never contacted.
 | the same /24 and ASN as known consoles | context; one level up next to another ARTEX signal, never to ARTEX OPERATOR |
 | low-confidence or OTX-only listings, Tor exit, hosting, abuse reports | context |
 
-When no list has the address and no key that can look at it live is set (Shodan, Censys, FOFA,
-ZoomEye, Hunter.how, Netlas, ONYPHE, Criminal IP), the result says so under the verdict: a console
+When no list has the address and no key that can look at it live is set (Shodan, Censys,
+Hunter.how, Netlas, ONYPHE, Criminal IP), the result says so under the verdict: a console
 that went up after the last published list is only visible to a live scan.
 
 ### Console markers
@@ -141,8 +141,8 @@ from the sources, never kept in the code:
 - **CipherCortex `iocs.csv`** `tls_cert_cn` rows about the ARTEX panel or console. Webshell and
   loader headers in its `http_header` rows are not console markers and are not used here.
 
-Every service a scanner returns is matched: the Shodan and Censys host records, and FOFA, ZoomEye,
-Hunter.how, Netlas, ONYPHE and Criminal IP asked for the address. A title or HTML marker that starts
+Every service a scanner returns is matched: the Shodan and Censys host records, and Hunter.how,
+Netlas, ONYPHE and Criminal IP asked for the address. A title or HTML marker that starts
 or ends with a Latin letter needs a word boundary there, so `ARTEX` does not match inside `Kartexo`.
 Page title, page HTML and favicon markers are strong; auth realm, auth header and certificate markers
 are medium. A hit shows the scan date, the port, the marker and the source it came from. `-v` with
