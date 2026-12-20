@@ -14,6 +14,19 @@ greynoise = "..."        # GREYNOISE_API_KEY (optional: the community API works 
 otx = "..."              # OTX_API_KEY
 threatfox = "..."        # ABUSECH_AUTH_KEY  (one abuse.ch Auth-Key serves ThreatFox, MalwareBazaar and URLhaus)
 github = "..."           # GITHUB_TOKEN      (optional: raises the GitHub API limit for repository discovery)
+virustotal = "..."       # VT_API_KEY
+hybrid_analysis = "..."  # HYBRID_ANALYSIS_API_KEY
+triage = "..."           # TRIAGE_API_KEY    (tria.ge)
+pulsedive = "..."        # PULSEDIVE_API_KEY
+urlscan = "..."          # URLSCAN_API_KEY
+fofa = "..."             # FOFA_KEY
+zoomeye = "..."          # ZOOMEYE_API_KEY
+hunter_how = "..."       # HUNTER_HOW_API_KEY
+netlas = "..."           # NETLAS_API_KEY
+onyphe = "..."           # ONYPHE_API_KEY
+criminalip = "..."       # CRIMINALIP_API_KEY
+validin = "..."          # VALIDIN_API_KEY
+ipinfo = "..."           # IPINFO_TOKEN      (optional)
 """
 
 from __future__ import annotations
@@ -42,6 +55,19 @@ NAMES = {
     "OTX_API_KEY": "otx",
     "ABUSECH_AUTH_KEY": "threatfox",
     "GITHUB_TOKEN": "github",
+    "VT_API_KEY": "virustotal",
+    "HYBRID_ANALYSIS_API_KEY": "hybrid_analysis",
+    "TRIAGE_API_KEY": "triage",
+    "PULSEDIVE_API_KEY": "pulsedive",
+    "URLSCAN_API_KEY": "urlscan",
+    "FOFA_KEY": "fofa",
+    "ZOOMEYE_API_KEY": "zoomeye",
+    "HUNTER_HOW_API_KEY": "hunter_how",
+    "NETLAS_API_KEY": "netlas",
+    "ONYPHE_API_KEY": "onyphe",
+    "CRIMINALIP_API_KEY": "criminalip",
+    "VALIDIN_API_KEY": "validin",
+    "IPINFO_TOKEN": "ipinfo",
 }
 PLAIN = {name: var for var, name in NAMES.items()}  # short name -> environment variable
 ENV = {name: (f"HAVEIBEENARTEXED_{var}", var) for var, name in NAMES.items()}

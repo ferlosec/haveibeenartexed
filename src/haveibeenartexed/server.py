@@ -43,7 +43,8 @@ def results(engine: Engine, text: str) -> str:
     cards = []
     for target in split(text)[:MAX_TARGETS]:
         if target.kind == "log":
-            cards.append(page.log_card(logs.analyse(target.value, engine.rules, source="pasted log", engine=engine)))
+            local = Engine(engine.rules, offline=True)  # a pasted log is your data: local indicators only
+            cards.append(page.log_card(logs.analyse(target.value, engine.rules, source="pasted log", engine=local)))
         else:
             cards.append(page.card(engine.check(target)))
     return "".join(cards)

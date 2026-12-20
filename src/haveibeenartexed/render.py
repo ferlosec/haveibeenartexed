@@ -21,7 +21,7 @@ from rich.table import Table
 from rich.text import Text
 
 from . import feed as feeds
-from . import quality, registry
+from . import quality, registry, scans
 from .inside import ServerReport
 from .logs import LogReport
 from .models import Finding
@@ -558,9 +558,10 @@ def short_counts(counts: dict[str, int]) -> str:
 def source_status(source, feed, index=None) -> tuple[str, str, str, str]:  # noqa: ANN001
     """(status, style, last update, rows) for one registry entry. Rows are unique values in the merged index."""
     if source.kind == "lookup":
+        when = "with --update --scans" if source.id in set(scans.ENGINES) - {"urlscan"} else "per lookup"
         if source.needs_key and not source.has_key:
-            return "needs a key", SOFT, "per lookup", ""
-        return ("ready, key set" if source.has_key else "ready, no key needed"), OK, "per lookup", ""
+            return "needs a key", SOFT, when, ""
+        return ("ready, key set" if source.has_key else "ready, no key needed"), OK, when, ""
     if source.id == "psl":
         return "ready", OK, "with the package", ""
     if not source.ready:
@@ -602,11 +603,16 @@ def sources(console: Console, rules: Rules) -> None:
     index = rules.index
     feed = index.feed
     groups = (("bulk", "ARTEX feeds"), ("repo", "Vendor repositories"), ("lookup", "Online lookups"),
+              ("scan", "Scan engines for ARTEX consoles (--update --scans)"),
               ("reference", "Reference lists (context only)"))  # fmt: skip
+    engines = set(scans.ENGINES) - {"urlscan"}  # urlscan also answers per value, so it stays a lookup
     width = max(len(s.name) for s in registry.load()) + 2
     for kind, heading in groups:
         console.print(Text(f"  {heading}", style="bold"))
-        for source in registry.of_kind(kind):
+        listed = registry.of_kind("lookup" if kind == "scan" else kind)
+        if kind in ("lookup", "scan"):
+            listed = [s for s in listed if (s.id in engines) == (kind == "scan")]
+        for source in listed:
             status, style, when, rows = source_status(source, feed, index)
             line = Text("    ")
             line.append(f"{source.name:<{width}}", style="bold")

@@ -39,6 +39,10 @@ def console_signal(row: dict[str, str], index) -> Signal:  # noqa: ANN001
     evidence = {"port": row.get("port"), "last_seen": row.get("last_seen"), "matched_on": matched,
                 "asn": row.get("asn"), "country": row.get("country"), "list": "console",
                 "source": credit}  # fmt: skip
+    if row.get("context") == "yes":  # a urlscan page capture, or an address a listed domain resolved to
+        what_seen = f"{row.get('list')}: {row.get('matched_on') or 'console fingerprint'} on {seen}"
+        return Signal("seen by your scans: context", "context", "exposure", what_seen, credit, short=what_seen,
+                      evidence=evidence)  # fmt: skip
     if (row.get("honeypot") or "").lower() in ("yes", "true", "1"):
         return Signal("console list: honeypot", "context", "exposure",
                       f"{what} seen on {seen}, but the listed console is flagged as a honeypot", credit,

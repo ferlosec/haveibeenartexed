@@ -17,7 +17,7 @@ from pathlib import Path
 from rich.console import Console
 from rich.text import Text
 
-from . import __version__, art, feed, inside, logs, paths, ranges, render, report, shodan
+from . import __version__, art, feed, inside, logs, paths, ranges, render, report, scans, shodan
 from .art import COMMAND, NAME
 from .engine import Engine
 from .models import Target
@@ -102,6 +102,8 @@ def show_menu(console: Console, *, export: bool = False) -> None:
 class Session:
     def __init__(self, console: Console, engine: Engine, *, verbose: bool = False) -> None:
         self.console, self.engine, self.verbose = console, engine, verbose
+        # Logs and server findings are your data: local indicators only, unless started with --online-lookups.
+        self.private = Engine(engine.rules, offline=True)
         self.last: list = []
         self.background: feed.Background | None = None
 
@@ -187,7 +189,7 @@ class Session:
 
     def triage(self, text: str, source: str, follow: str | None = None) -> None:
         with self.console.status("triaging the log…", spinner="dots"):
-            result = logs.analyse(text, self.engine.rules, source=source, engine=self.engine, ip=follow)
+            result = logs.analyse(text, self.engine.rules, source=source, engine=self.private, ip=follow)
         render.log_report(self.console, result, verbose=self.verbose)
         self.last = [result]
 
@@ -242,7 +244,7 @@ class Session:
                                 style=SOFT))  # fmt: skip
         root = ask("root (Enter for this machine)") or None
         with self.console.status("checking files, logs and processes…", spinner="dots"):
-            result = inside.check(root, self.engine.rules, engine=self.engine)
+            result = inside.check(root, self.engine.rules, engine=self.private)
         self.console.print()
         render.server_report(self.console, result, verbose=self.verbose)
         self.last = [result]
@@ -275,6 +277,17 @@ class Session:
             if answer.lower() in ("y", "yes"):
                 with self.console.status("running the Shodan queries, one a second…", spinner="dots"):
                     refreshed = shodan.refresh()
+        if scans.configured():
+            self.console.print(Text(f"    {scans.WARNING}", style=SOFT))
+            try:
+                answer = ask("also search your scan engines for ARTEX consoles? [y/N]")
+            except Back:
+                answer = ""
+            if answer.lower() in ("y", "yes"):
+                with self.console.status("searching your scan engines…", spinner="dots"):
+                    reports = scans.refresh(self.engine.rules)
+                for scan in reports:
+                    self.console.print(Text(f"    {scan.message}", style=SOFT))
         reindex(self.engine.rules)
         render.update_result(self.console, result, shodan=refreshed)
         self.console.print(render.rules_line(self.engine.rules))
@@ -348,7 +361,10 @@ class Session:
                 return 0
 
 
-def run(console: Console, engine: Engine, *, verbose: bool = False) -> int:
+def run(console: Console, engine: Engine, *, verbose: bool = False, online_lookups: bool = False) -> int:
     global GREY_PROMPT  # noqa: PLW0603
     GREY_PROMPT = console.is_terminal and not console.no_color
-    return Session(console, engine, verbose=verbose).run()
+    session = Session(console, engine, verbose=verbose)
+    if online_lookups:
+        session.private = engine
+    return session.run()

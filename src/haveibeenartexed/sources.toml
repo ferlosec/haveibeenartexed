@@ -376,6 +376,167 @@ signup = "https://auth.abuse.ch"
 licence = "CC0-1.0"
 note = "IOCs that name the value, graded by abuse.ch confidence; other malware families are context"
 
+# ---------------------------------------------------------------- F2. Malware, sandbox and pivot platforms (your keys)
+# A detection is context. Only an ARTEX tag, family, label or rule name is a signal.
+
+[[source]]
+id = "virustotal"
+name = "VirusTotal"
+kind = "lookup"
+provides = ["ip", "domain", "url", "hash"]
+key_env = ["VT_API_KEY"]
+homepage = "https://www.virustotal.com"
+signup = "https://www.virustotal.com/gui/join-us"
+licence = "VirusTotal terms, your account"
+note = "detection ratio and threat label as context; an ARTEX label or tag is a signal, a comment needs a second source"
+
+[[source]]
+id = "hybrid_analysis"
+name = "Hybrid Analysis"
+kind = "lookup"
+provides = ["hash"]
+key_env = ["HYBRID_ANALYSIS_API_KEY"]
+homepage = "https://www.hybrid-analysis.com"
+signup = "https://www.hybrid-analysis.com/signup"
+licence = "Hybrid Analysis terms, your account"
+note = "hash lookup; a report whose family or tags name ARTEX is a signal"
+
+[[source]]
+id = "triage"
+name = "Triage (tria.ge)"
+kind = "lookup"
+provides = ["hash"]
+key_env = ["TRIAGE_API_KEY"]
+homepage = "https://tria.ge"
+signup = "https://tria.ge/signup"
+licence = "Recorded Future Triage terms, your account"
+note = "hash lookup; a run tagged ARTEX is a signal"
+
+[[source]]
+id = "yaraify"
+name = "YARAify"
+kind = "lookup"
+provides = ["hash"]
+key_env = ["ABUSECH_AUTH_KEY"]
+homepage = "https://yaraify.abuse.ch"
+signup = "https://auth.abuse.ch"
+licence = "CC0-1.0"
+note = "hash lookup; a YARA rule or tag naming ARTEX is a signal"
+
+[[source]]
+id = "pulsedive"
+name = "Pulsedive"
+kind = "lookup"
+provides = ["ip", "domain", "url"]
+key_env = ["PULSEDIVE_API_KEY"]
+homepage = "https://pulsedive.com"
+signup = "https://pulsedive.com/register"
+licence = "Pulsedive terms, your account"
+note = "an ARTEX threat counts only next to a second source"
+
+[[source]]
+id = "urlscan"
+name = "urlscan.io"
+kind = "lookup"
+provides = ["ip", "domain", "console"]
+key_env = ["URLSCAN_API_KEY"]
+homepage = "https://urlscan.io"
+signup = "https://urlscan.io/user/signup"
+licence = "urlscan.io terms, your account"
+note = "page captures with ARTEX console titles, as context with the date (seen by your urlscan)"
+
+[[source]]
+id = "validin"
+name = "Validin"
+kind = "lookup"
+provides = ["domain", "console"]
+key_env = ["VALIDIN_API_KEY"]
+homepage = "https://www.validin.com"
+signup = "https://app.validin.com/signup"
+licence = "Validin terms, your account"
+note = "passive DNS: addresses listed ARTEX domains resolved to, as context"
+
+[[source]]
+id = "ipinfo"
+name = "IPinfo"
+kind = "lookup"
+provides = ["ip", "context"]
+key_env = ["IPINFO_TOKEN"]
+key_optional = true
+homepage = "https://ipinfo.io"
+signup = "https://ipinfo.io/signup"
+licence = "IPinfo terms"
+note = "ASN, hosting and VPN context; works without a token at a low limit"
+
+# ---------------------------------------------------------------- F3. Scan engines for ARTEX consoles (your keys, --update --scans)
+# The published console fingerprints, in each engine's syntax. Hosts go to the list seen by your scans.
+
+[[source]]
+id = "fofa"
+name = "FOFA"
+kind = "lookup"
+provides = ["console"]
+key_env = ["FOFA_KEY"]
+homepage = "https://en.fofa.info"
+signup = "https://en.fofa.info"
+licence = "FOFA terms, your account"
+note = "console fingerprints: title, body, favicon and certificate"
+
+[[source]]
+id = "zoomeye"
+name = "ZoomEye"
+kind = "lookup"
+provides = ["console"]
+key_env = ["ZOOMEYE_API_KEY"]
+homepage = "https://www.zoomeye.ai"
+signup = "https://www.zoomeye.ai"
+licence = "ZoomEye terms, your account"
+note = "console fingerprints: title, body, favicon and certificate"
+
+[[source]]
+id = "hunter_how"
+name = "Hunter.how"
+kind = "lookup"
+provides = ["console"]
+key_env = ["HUNTER_HOW_API_KEY"]
+homepage = "https://hunter.how"
+signup = "https://hunter.how"
+licence = "Hunter.how terms, your account"
+note = "console fingerprints: title and body, last 30 days"
+
+[[source]]
+id = "netlas"
+name = "Netlas"
+kind = "lookup"
+provides = ["console"]
+key_env = ["NETLAS_API_KEY"]
+homepage = "https://netlas.io"
+signup = "https://app.netlas.io/registration/"
+licence = "Netlas terms, your account"
+note = "console fingerprints: title, body and certificate"
+
+[[source]]
+id = "onyphe"
+name = "ONYPHE"
+kind = "lookup"
+provides = ["console"]
+key_env = ["ONYPHE_API_KEY"]
+homepage = "https://www.onyphe.io"
+signup = "https://www.onyphe.io/signup"
+licence = "ONYPHE terms, your account"
+note = "console fingerprints: page title"
+
+[[source]]
+id = "criminalip"
+name = "Criminal IP"
+kind = "lookup"
+provides = ["console"]
+key_env = ["CRIMINALIP_API_KEY"]
+homepage = "https://www.criminalip.io"
+signup = "https://www.criminalip.io/register"
+licence = "Criminal IP terms, your account"
+note = "console fingerprints: page title"
+
 # ---------------------------------------------------------------- G. Reference lists (context only)
 
 [[source]]

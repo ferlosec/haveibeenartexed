@@ -35,6 +35,10 @@ from .registry import Source
 TIMEOUT = 20.0
 BUNDLED = Path(__file__).resolve().parent / "data" / "feed"
 SHODAN_CONSOLES = Path("shodan") / "consoles.csv"  # hosts your own Shodan key found: see shodan.py
+SCAN_TITLES = {
+    "fofa": "FOFA", "zoomeye": "ZoomEye", "hunter_how": "Hunter.how", "netlas": "Netlas", "onyphe": "ONYPHE",
+    "criminalip": "Criminal IP", "urlscan": "urlscan.io", "validin": "Validin",
+}  # fmt: skip
 OTX_PAGES, OTX_PULSES, OTX_INDICATOR_PAGES = 5, 50, 10  # bounds, so one refresh stays small
 REPO_FILES = 200  # at most this many matching files per repository
 PLURAL = {
@@ -135,6 +139,10 @@ def load() -> Feed:
         result.indicators += parsers.quality.clean(rows)
     for r in _read_csv(cache() / SHODAN_CONSOLES):
         result.consoles.append({**r, "source": "Shodan", "feed": "shodan", "list": "seen by your Shodan"})
+    for r in _read_csv(cache() / "scans" / "consoles.csv"):  # scans.py: your scan-engine keys
+        engine = r.get("engine", "")
+        label = {"urlscan": "seen by your urlscan", "validin": "Validin passive DNS"}.get(engine, "seen by your scans")
+        result.consoles.append({**r, "source": SCAN_TITLES.get(engine, engine), "feed": "scans", "list": label})
     return result
 
 

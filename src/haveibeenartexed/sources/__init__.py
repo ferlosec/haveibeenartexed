@@ -5,11 +5,13 @@ from __future__ import annotations
 from .base import Source
 from .intel import OTX, ThreatFox
 from .local import RulesSource
-from .network import AbuseIPDB, GreyNoise, Spur
+from .malware import HybridAnalysis, Pulsedive, Triage, URLScan, Validin, VirusTotal, YARAify
+from .network import AbuseIPDB, GreyNoise, IPinfo, Spur
 from .scanners import Censys, InternetDB, Shodan
 
 ALL: tuple[type[Source], ...] = (
-    RulesSource, InternetDB, Shodan, Censys, GreyNoise, AbuseIPDB, Spur, OTX, ThreatFox,
+    RulesSource, InternetDB, Shodan, Censys, GreyNoise, AbuseIPDB, Spur, IPinfo, OTX, ThreatFox, VirusTotal,
+    HybridAnalysis, Triage, YARAify, Pulsedive, URLScan, Validin,
 )  # fmt: skip
 
 

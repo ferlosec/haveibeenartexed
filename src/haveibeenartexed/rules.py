@@ -79,9 +79,11 @@ class Rules:
 
     def keyword(self, text: str) -> tuple[str | None, str | None]:
         """The first strong, then related, keyword in a piece of intel text."""
-        low = text.lower()
-        strong = next((w for w in self.strong_words if w.lower() in low), None)
-        related = next((w for w in self.related_words if w.lower() in low), None)
+        from . import names, quality
+
+        words = list(dict.fromkeys([*self.strong_words, *names.forks().values()]))  # forks the sources name
+        strong = next((w for w in words if quality.token(w).search(text)), None)
+        related = next((w for w in self.related_words if quality.token(w).search(text)), None)
         return strong, related
 
     def file_rules(self) -> list[tuple[dict, re.Pattern | None]]:

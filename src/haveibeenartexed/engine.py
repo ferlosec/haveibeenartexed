@@ -38,7 +38,8 @@ class Engine:
 
     def _ask(self, source: Source, kind: str, value: str) -> tuple[list[Signal], Asked, dict[str, str]]:
         try:
-            signals = source.lookup(kind, value, self.rules)
+            with net.lookups():
+                signals = source.lookup(kind, value, self.rules)
         except NoKey:
             return [], Asked(source.name, "skipped", "no key"), {}
         except net.SourceError as error:
