@@ -4,32 +4,43 @@ build-backend = "hatchling.build"
 
 [project]
 name = "haveibeenartexed"
-description = "HaveIBeenArtexed: ARTEX infrastructure and activity checker. Read-only and passive."
+description = "Triage IPs, domains, URLs, hashes, web server logs and IIS hosts for ARTEX agentic-framework activity, against attributed public reporting."
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.10"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Benjamin Ferlauto" }]
-keywords = ["threat-intelligence", "iis", "nginx", "apache", "artex", "ioc", "dfir", "incident-response", "blue-team"]
+keywords = ["threat-intelligence", "artex", "ioc", "dfir", "incident-response", "log-triage", "iis", "nginx", "apache", "stix", "blue-team"]
 classifiers = [
-  "Development Status :: 2 - Pre-Alpha",
+  "Development Status :: 4 - Beta",
   "Environment :: Console",
+  "Environment :: Web Environment",
   "Intended Audience :: Information Technology",
+  "Intended Audience :: System Administrators",
   "Operating System :: OS Independent",
   "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
   "Topic :: Security",
+  "Topic :: System :: Logging",
+  "Topic :: System :: Monitoring",
 ]
-dependencies = ["requests>=2.31", "rich>=13.7"]
+dependencies = ["requests>=2.31", "rich>=13.7", "publicsuffixlist>=1.0", "tomli>=2.0; python_version < '3.11'"]
 dynamic = ["version"]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "ruff>=0.6"]
+dev = ["pytest>=8", "ruff>=0.6", "pexpect>=4.9; sys_platform != 'win32'"]
 
 [project.scripts]
 haveibeenartexed = "haveibeenartexed.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/ferlosec/haveibeenartexed"
+Documentation = "https://github.com/ferlosec/haveibeenartexed/blob/main/docs/usage.md"
+Source = "https://github.com/ferlosec/haveibeenartexed"
 Issues = "https://github.com/ferlosec/haveibeenartexed/issues"
 Changelog = "https://github.com/ferlosec/haveibeenartexed/blob/main/CHANGELOG.md"
 

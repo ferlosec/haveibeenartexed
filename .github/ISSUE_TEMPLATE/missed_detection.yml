@@ -1,0 +1,33 @@
+name: Missed detection
+description: ARTEX activity the tool did not flag.
+title: "Missed detection: "
+labels: ["missed detection"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Link public reporting where you can. Do not paste TLP:AMBER or TLP:RED material, customer logs or credentials.
+  - type: textarea
+    id: what
+    attributes:
+      label: What was missed
+      description: The indicator, log pattern or host artefact, defanged, and what the tool said.
+    validations:
+      required: true
+  - type: input
+    id: report
+    attributes:
+      label: Public report
+      description: The write-up that ties it to ARTEX.
+      placeholder: https://
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: "`haveibeenartexed --json <value>`, or the log triage output with sensitive values removed."
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: "`haveibeenartexed --version`"

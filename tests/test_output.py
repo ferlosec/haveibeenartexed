@@ -26,7 +26,7 @@ def test_html_escapes(attack_log, rules):
 
 def test_json_report(attack_log, rules):
     data = json.loads(report.to_json([analyse(attack_log, rules)], rules.updated))
-    assert data["results"][0]["type"] == "log" and data["results"][0]["server"] == "artexed"
+    assert data["results"][0]["result"] == "log" and data["results"][0]["server"] == "artexed"
 
 
 def test_cli_exit_codes(capsys):
@@ -75,17 +75,17 @@ def _text(draw, *args, **kwargs):
     return out.export_text()
 
 
-def test_no_next_section_and_no_key_only_with_verbose(rules):
+def test_no_next_section_and_no_key_only_with_verbose(rules, documentation_is_public):
     from haveibeenartexed.engine import Engine
     from haveibeenartexed.models import Target
 
-    for value, kind in (("198.18.0.5", "ip"), ("93.184.216.34", "ip"), ("artex-enrich/1.0", "user_agent")):
+    for value, kind in (("198.18.0.5", "ip"), ("203.0.113.34", "ip"), ("artex-enrich/1.0", "user_agent")):
         f = Engine(rules).check(Target(kind, value))
         plain = _text(render.finding, f)
         assert "Next" not in plain and "block at the edge" not in plain and "haveibeenartexed -f" not in plain
         assert "no key" not in plain and "option 6" not in plain
         assert "no key" not in page.card(f) and "Next" not in page.card(f)
-    f = Engine(rules).check(Target("ip", "93.184.216.34"))  # public: keyed sources are skipped
+    f = Engine(rules).check(Target("ip", "203.0.113.34"))  # public: keyed sources are skipped
     verbose = _text(render.finding, f, verbose=True)
     assert "not checked (no key): " in verbose and "shodan" in verbose.split("not checked (no key): ")[1]
 

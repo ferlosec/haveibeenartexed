@@ -8,7 +8,7 @@ from haveibeenartexed.engine import Engine
 from tests.conftest import ROOT
 
 LINE = (
-    '2026-12-18T14:22:09.412Z 185.220.101.44 - - "GET /zzz-nonexistent-xyz123 HTTP/1.1" 404 512 "-" '
+    '2026-12-18T14:22:09.412Z 198.51.100.44 - - "GET /zzz-nonexistent-xyz123 HTTP/1.1" 404 512 "-" '
     '"Mozilla/5.0 (spa-api-recon spider)"'
 )
 FIXTURE = ROOT / "tests" / "fixtures" / "u_ex261210_artex_test.log"
@@ -40,7 +40,7 @@ def test_iso_timestamp_line_is_parsed_and_its_time_used(rules):
     report = logs.analyse(LINE, rules)
     assert report.requests == 1 and report.first == "2026-12-18 14:22:09"
     assert report.server == "artex knocked"
-    assert _addresses(report) == {"185.220.101.44": "likely artex"}
+    assert _addresses(report) == {"198.51.100.44": "likely artex"}
 
 
 def test_leading_iso_time_wins_over_the_bracketed_one(rules):
@@ -53,12 +53,12 @@ def test_leading_iso_time_wins_over_the_bracketed_one(rules):
 def test_line_at_the_main_prompt(rules, monkeypatch):
     out = run([LINE, "", "q"], rules, monkeypatch)
     assert "Looks like a log line, triaging it" in out
-    assert "ARTEX KNOCKED" in out and "185.220.101.44" in out and "LIKELY ARTEX" in out
+    assert "ARTEX KNOCKED" in out and "198.51.100.44" in out and "LIKELY ARTEX" in out
     assert "NO ARTEX SIGNAL" not in out
 
 
 def test_several_lines_at_the_main_prompt(rules, monkeypatch):
-    second = LINE.replace("185.220.101.44", "198.51.100.88").replace("14:22:09", "14:23:00")
+    second = LINE.replace("198.51.100.44", "198.51.100.88").replace("14:22:09", "14:23:00")
     out = run([LINE, second, "", "q"], rules, monkeypatch)
     assert "2 requests | 2 IPs" in out and "198.51.100.88" in out
 

@@ -1,0 +1,4 @@
+# Fixtures and bundled source snapshots are byte-for-byte copies of upstream files: tests compare
+# and hash them, so no line-ending conversion on checkout (Windows).
+tests/data/** -text
+src/haveibeenartexed/data/** -text

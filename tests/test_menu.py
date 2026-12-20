@@ -51,6 +51,7 @@ def test_log_prompt_converts_windows_paths_under_wsl(rules, monkeypatch):
     from haveibeenartexed import paths
 
     monkeypatch.setattr(paths, "is_wsl", lambda: True)
+    monkeypatch.setattr(paths, "platform", lambda: "wsl")  # a Windows runner is "windows" before WSL is asked
     out = run(["3", r"C:\inetpub\logs\LogFiles\W3SVC1", "", "q"], rules, monkeypatch)
     assert "cannot read /mnt/c/inetpub/logs/LogFiles/W3SVC1" in out
     assert "/mnt/c/inetpub/logs/LogFiles/W3SVC1   ~/u_ex261210.log" in out  # the WSL example
@@ -67,7 +68,18 @@ def test_log_path_typed_at_the_main_prompt(rules, monkeypatch):
 def test_missing_path_at_the_main_prompt_is_not_checked_as_an_indicator(rules, monkeypatch):
     out = run(["/no/such/u_ex261210.log", "q"], rules, monkeypatch)
     assert "no such file or folder: /no/such/u_ex261210.log" in out
-    assert "user agent" not in out.split("no such file")[1]
+    assert "checked as a user agent" not in out.split("no such file")[1]
+
+
+def test_options_are_shown_again_after_each_action(rules, monkeypatch):
+    out = run(["v", "2", "Mozilla/5.0", "q"], rules, monkeypatch)
+    after_guide = out.split("ARTEX OPERATOR", 1)[1]
+    assert after_guide.count("[1] Check an IP, domain, URL or hash") == 2  # after option v and after option 2
+
+
+def test_launch_heading_has_no_rules_line(rules, monkeypatch):
+    out = run(["q"], rules, monkeypatch)
+    assert "ARTEX indicators from" not in out
 
 
 def test_log_option_follows_one_address(rules, monkeypatch):

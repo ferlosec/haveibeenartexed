@@ -2,20 +2,24 @@
 
 **Contents:** [The problem](#the-problem) · [How ARTEX works](#how-artex-works) ·
 [Signal families](#signal-families) · [Scoring](#scoring) · [IP addresses](#ip-addresses) ·
-[User agents](#user-agents) · [Logs](#logs) · [The server check](#the-server-check) ·
-[Your IP ranges](#your-ip-ranges) · [Limits](#limits)
+[Domains and URLs](#domains-and-urls) · [File hashes](#file-hashes) · [User agents](#user-agents) ·
+[Logs](#logs) · [The server check](#the-server-check) · [Your IP ranges](#your-ip-ranges) ·
+[Limits](#limits)
 
 ## The problem
 
 Nothing identifies ARTEX for sure from one indicator:
 
 - **IP addresses rotate**, and many attacks come through VPNs and residential proxies.
+- **Agents use the same services everyone uses.** Model APIs, request-collection sites and
+  out-of-band DNS services appear in ARTEX reporting because the agents call them, and they carry
+  legitimate traffic everywhere else.
 - **User agents are set by the operator.** A framework's name in a user agent proves only that
   the request carried that name.
 - **Ports are shared.** The ARTEX console's default port is also the default of other software.
 
-What holds up is **agreement between independent kinds of evidence**. Indicators raise a lead;
-behaviour and fingerprints confirm it.
+What holds up is **agreement between independent kinds of evidence, and between independent
+reporters**. Indicators raise a lead; behaviour and fingerprints confirm it.
 
 ## How ARTEX works
 
@@ -46,12 +50,12 @@ signals of the same kind are still one kind of evidence.
 |---|---|---|
 | infrastructure | console page title, favicon, certificate or API routes on the host; Sub2API gateway; Censys ARTEX label; a console list sighting in the last 30 days | strong |
 | exploit | an ARTEX exploit marker; X-P loader header; a webshell answering; a new page answering right after an exploit | strong |
-| intel | an indicator from the feeds or the local rules; a pulse or IOC listing about ARTEX | strong |
+| intel | a listed ARTEX IP, domain, URL, hash or user agent from the sources or the local rules; an IOC listing about ARTEX | strong |
 | behaviour | agent rhythm; a follow-up within 2 seconds of an exploit; a recon sweep; machine-speed requests | medium |
 | identity | a framework name in the user agent, plain or disguised; scanners; AI agent libraries; odd browser strings | medium |
 | exposure | an ARTEX management console, traffic proxy or Sub2API port open (evidence: 8787, 8788, 8790); an old console list sighting; the CVE ARTEX exploits matched to a banner | weak |
-| network | hosting, VPN, residential proxy, the operator ranges | context |
-| reputation | abuse reports, mass scanner, known business service | context |
+| network | hosting, VPN, residential proxy, a Tor exit, the operator ranges | context |
+| reputation | abuse reports, mass scanner, known business service; a shared service; a low-confidence or community-only listing | context |
 
 ## Scoring
 
@@ -65,9 +69,16 @@ For an IP address or a user agent:
 | NO ARTEX SIGNAL | nothing but context |
 
 Context never changes a verdict. Generic clients (`python-requests`, `curl`, `aws-cli`),
-legitimate services (`dnslog.cn`, `api.x.ai`, `webhook.site`) and heuristic user-agent patterns
-are shown, but never decide a verdict on their own: they count only next to another signal. A
-shared default user agent such as `norma/0.4` carries a caveat and is medium at most.
+shared services (decided by the source's own notes or the Tranco top 10,000, see
+[rules.md](rules.md#2-shared-services)) and heuristic user-agent patterns are shown, but never
+decide a verdict on their own. A shared default user agent such as `norma/0.4` carries a caveat
+and is medium at most.
+
+A listed indicator is graded by its confidence after the [data quality
+rules](rules.md#data-quality-rules): high is a strong signal (LIKELY ARTEX on its own), medium is
+a medium signal (POSSIBLE ARTEX alone), low is context. Two independent reporters raise it one
+level. A Tor exit raises a verdict that already has an ARTEX signal one level, never past LIKELY:
+only a console makes an operator.
 
 A benign signal, such as a known business service, lowers a verdict built only from weak or
 medium evidence by one step. The grey line next to the verdict counts the signals behind it,
@@ -91,8 +102,37 @@ For your own server, logs and ranges:
 
 ## IP addresses
 
-Every source is asked at once. What each adds is in [sources.md](sources.md). The address itself
-is never contacted.
+The IP index (exact addresses and listed ranges) and the console lists are checked locally; then
+every online lookup is asked at once, unless the address is private or reserved. What each adds is
+in [sources.md](sources.md). The address itself is never contacted.
+
+| Evidence | Weight |
+|---|---|
+| a console sighting in the last 30 days, not a honeypot; a console fingerprint in Shodan or Censys | strong infrastructure: ARTEX OPERATOR |
+| a listed ARTEX address at high confidence | strong intel: LIKELY ARTEX |
+| a listed address at medium confidence; an older console sighting | medium or weak: POSSIBLE ARTEX |
+| an ARTEX port open, alone | weak, shown as the port's meaning, never the number |
+| low-confidence or OTX-only listings, Tor exit, hosting, abuse reports | context |
+
+## Domains and URLs
+
+| Case | Result |
+|---|---|
+| an exact listed domain | graded by its confidence |
+| a wildcard listing (`*.relay.example.net`) | matches subdomains at the row's confidence |
+| a subdomain of a listed domain | context: `under listed ARTEX domain <parent>` |
+| a shared service, by the source's note or the Tranco top 10,000 | NO ARTEX SIGNAL, with the reason |
+| an IP in the host name | the IP is checked too, its hits prefixed `embedded IP …` |
+| a URL | matches only the identical normalised URL. Its host is then checked as a domain or IP, prefixed `host …` |
+
+The rules behind each case are in [rules.md](rules.md#3-subdomains-wildcards-and-ips-in-host-names).
+
+## File hashes
+
+MD5, SHA-1 and SHA-256 are matched against the hash index. Empty-file hashes are never indexed.
+When the source notes a legitimate binary, the hit says that clean copies match too. A hash that
+is not tied to ARTEX reporting gives NO ARTEX SIGNAL, which says nothing about whether the file is
+malware.
 
 ## User agents
 
@@ -122,6 +162,8 @@ grouped by client address, and each address with something to show gets its own 
 | Instant follow-up | the next request within 2 seconds of an exploit |
 | Machine speed | 20 or more requests with a median gap of 1 second or less (weak: scanners do this too) |
 | User-agent rotation | 4 or more user agents from one address |
+| Listed client | the client address is on the IP index (high or medium confidence) |
+| Listed URL | a full request URL (absolute target, `cs-host` plus path, or an absolute referer) is a listed ARTEX URL |
 
 Addresses with only weak signals that got nothing but errors are shown as **scanners** and kept
 out of the timeline. Unless `--offline` is set, the ten addresses with the most evidence are also
@@ -131,7 +173,8 @@ IIS logs are in UTC. nginx and Apache times are converted to UTC from their offs
 
 ## The server check
 
-Read-only. It lists files, reads logs, and on Windows runs two read-only commands: `netstat -ano` and `wevtutil qe`.
+Read-only. It lists and hashes files, reads logs, and on Windows runs two read-only commands:
+`netstat -ano` and `wevtutil qe`.
 
 | Check | Where |
 |---|---|
@@ -139,7 +182,9 @@ Read-only. It lists files, reads logs, and on Windows runs two read-only command
 | Webshells and odd files | `inetpub`, `ProgramData`, `Users\Public` and `Windows\Temp`: `inject_memshell.aspx`, `w<8 hex>.aspx`, `.q7x`, the ARTEX AV-killer zip, `.rox` files and ransom notes |
 | Process lineage | Sysmon event 1, or Security event 4688: `w3wp.exe` starting `cmd`, PowerShell, `certutil`, `rundll32` or `msiexec` |
 | Console port | a listener on an ARTEX port (management console 8787, traffic proxy 8788, Sub2API 8790) |
-| Feed files | the feeds' file names and paths |
+| Feed files | the sources' file names and paths |
+| File hashes | MD5, SHA-1 and SHA-256 of every flagged file and every `.aspx`, `.ashx`, `.asmx`, `.php` and `.jsp` file under the walked folders (up to 50 MB), against the hash index |
+| Outbound connections | the remote addresses from `netstat`, against the IP index and the console lists. A strong match makes the server PROBABLY ARTEXED |
 | Logs | the newest 30 files under `C:\inetpub\logs\LogFiles`, triaged as above |
 
 With `--root`, it reads a mounted image instead, and skips the live checks.

@@ -2,14 +2,18 @@ from haveibeenartexed.targets import classify, split
 
 
 def test_kinds():
-    assert classify("38.11.221.14").kind == "ip"
-    assert classify("38[.]11[.]221[.]14").value == "38.11.221.14"
-    assert classify("evil.example.com").kind == "unknown"  # host names are refused
-    assert classify("hxxps://evil[.]example[.]com/panel").note == "not an IP address, user agent or log"
-    assert classify("hxxp://198.51.100[.]7/x").value == "198.51.100.7"  # a URL on an address is
+    assert classify("203.0.113.14").kind == "ip"
+    assert classify("203[.]0[.]113[.]14").value == "203.0.113.14"
+    assert classify("evil.example.com").kind == "domain"
+    assert classify("evil[.]example[.]com").value == "evil.example.com"
+    url = classify("hxxps://evil[.]example[.]com/panel/")
+    assert url.kind == "url" and url.value == "https://evil.example.com/panel"
+    assert classify("hxxp://198.51.100[.]7/x").value == "http://198.51.100.7/x"
     assert classify("Mozilla/5.0 (compatible; ARTEX/2.1)").kind == "user_agent"
-    hashed = classify("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
-    assert hashed.kind == "unknown" and hashed.note == "not an IP address, user agent or log"
+    hashed = classify("E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855")
+    assert hashed.kind == "hash" and hashed.value.islower() and hashed.note == "SHA-256"
+    assert classify("d41d8cd98f00b204e9800998ecf8427e").note == "MD5"
+    assert classify("not-a-domain.invalidtld").kind != "domain"
     assert classify("10.0.0.5").note.startswith("private")
 
 

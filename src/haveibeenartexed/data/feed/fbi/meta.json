@@ -1,6 +1,21 @@
 {
-  "sha": "49e38f54cc12483d5d5392f2abc3989d268f389c",
-  "fetched_at": "2026-12-19T03:20:45+00:00",
-  "upstream_date": "2026-12-19",
-  "source": "https://www.ic3.gov/csa/2026/261113.pdf"
+  "source": "https://www.ic3.gov/csa/2026/261113.pdf",
+  "fetched_at": "2026-12-20T07:39:41+00:00",
+  "commit": "",
+  "upstream_date": "2026-12-20",
+  "files": {
+    "261113.csv": {
+      "etag": "W/\"1dd7398dbc006ec\"",
+      "last_modified": "Fri, 13 Nov 2026 18:00:25 GMT"
+    }
+  },
+  "commit_stamp": {},
+  "content_sha": "2d1faf09bc4352ae1b965274f425d180928e69b7",
+  "rows_by_type": {
+    "ip": 24,
+    "domain": 5
+  },
+  "dropped": {
+    "not an indicator (note text)": 1
+  }
 }

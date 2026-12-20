@@ -1,8 +1,6 @@
-"""Work out what the user gave us: an IP address, a user agent or a log.
+"""Work out what the user gave us: an IP, a domain, a URL, a file hash, a user agent or a log.
 
-Host names and hex digests are recognised and refused, instead of being read as user agents.
-A URL is checked only when its host is an IP address.
-
+Defanged values are read as they are meant: hxxp, hxxps, [.], (.), [dot] and [:].
 One value is classified as a whole. A paste of several lines is read line by line, and a line
 that looks like a log entry (IIS W3C, or a quoted "GET /path HTTP/1.1" request) makes the whole
 paste a log.
@@ -13,24 +11,21 @@ from __future__ import annotations
 import ipaddress
 import re
 from pathlib import Path
-from urllib.parse import urlsplit
 
+from . import quality
 from .models import Target
 
-HEXDIGEST = re.compile(r"^(?:[0-9a-f]{32}|[0-9a-f]{40}|[0-9a-f]{64})$", re.I)
-HOSTNAME = re.compile(r"^(?=.{1,253}$)(?:(?!-)[a-z0-9-]{1,63}(?<!-)\.)+[a-z][a-z0-9-]{1,62}$", re.I)
 UA_SHAPE = re.compile(r"[A-Za-z][\w.\-]*/\d|\([^)]*;[^)]*\)|mozilla|bot|agent|crawler", re.I)
 REQUEST = re.compile(r'"(?:GET|POST|HEAD|PUT|DELETE|OPTIONS|PATCH|CONNECT|TRACE|PROPFIND) \S+ HTTP/\d(?:\.\d)?"')
 LOG_LINE = re.compile(r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d \S+ (GET|POST|HEAD|PUT|DELETE|OPTIONS|PATCH) ", re.I)
 FIND_IP = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
-NOT_CHECKED = "not an IP address, user agent or log"
-DEFANG = (("[.]", "."), ("(.)", "."), ("[dot]", "."), ("hxxp", "http"), ("[:]", ":"))
+SCHEME = re.compile(r"^(?:[a-z][a-z0-9+.-]*|hxxps?|fxp)\[?:\]?//", re.I)
+NOT_CHECKED = "not an IP, domain, URL, hash, user agent or log"
+HASH_NAMES = {"md5": "MD5", "sha1": "SHA-1", "sha256": "SHA-256"}
 
 
 def refang(value: str) -> str:
-    for old, new in DEFANG:
-        value = value.replace(old, new)
-    return value
+    return quality.refang(value)
 
 
 def public_ip(value: str) -> bool:
@@ -49,22 +44,25 @@ def classify(raw: str, *, hint: str | None = None) -> Target:
         return Target("log", value, "file")
     plain = refang(value)
     try:
-        address = ipaddress.ip_address(plain)
+        address = ipaddress.ip_address(plain.strip("[]"))
     except ValueError:
         pass
     else:
         note = "" if address.is_global else "private or reserved address: only the rules can say anything"
         return Target("ip", str(address), note)
-    if HEXDIGEST.match(plain):
-        return Target("unknown", plain.lower(), NOT_CHECKED)
-    if re.match(r"^[a-z][a-z0-9+.-]*://", plain, re.I):
-        host = (urlsplit(plain).hostname or "").lower()
-        inner = classify(host)
-        if inner.kind == "ip":
-            return Target("ip", inner.value, f"from URL {value}")
+    kind = quality.hash_type(plain)
+    if kind:
+        return Target("hash", plain.lower(), HASH_NAMES[kind])
+    if SCHEME.match(value) or SCHEME.match(plain):
+        normal = quality.url(plain)
+        if normal:
+            return Target("url", normal, "defanged in the input" if plain != value else "")
         return Target("unknown", value, NOT_CHECKED)
-    if " " not in plain and HOSTNAME.match(plain):
-        return Target("unknown", plain.lower().rstrip("."), NOT_CHECKED)
+    if " " not in plain and "/" not in plain:
+        host = quality.domain(plain)
+        if host:
+            note = "defanged in the input" if plain != value else ""
+            return Target("domain", host.removeprefix("*."), note)
     if UA_SHAPE.search(value) or " " in value:
         return Target("user_agent", value)
     if re.fullmatch(r"[\w./:;()*+-]{3,200}", value):  # a lone token such as artex-doris: only a UA fits

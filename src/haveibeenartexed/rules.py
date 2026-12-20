@@ -11,7 +11,7 @@ import ipaddress
 import os
 import pickle  # noqa: S403  (only our own index cache, in the user's cache folder)
 import re
-import tomllib
+import sys
 from dataclasses import dataclass, field
 from datetime import date
 from functools import lru_cache
@@ -20,6 +20,11 @@ from typing import Any
 
 from . import __version__, feed
 from .indicators import Index
+
+if sys.version_info >= (3, 11):
+    import tomllib
+else:  # pragma: no cover
+    import tomli as tomllib
 
 HERE = Path(__file__).resolve().parent
 CANDIDATES = (
@@ -124,7 +129,8 @@ def _stamp(path: Path) -> str:
 def _index_key(rules: Rules) -> str:
     """Everything the built index depends on: the feeds, the rules file, the date and the code."""
     parts = [__version__, date.today().isoformat(), _stamp(rules.path)]
-    parts += [_stamp(HERE / name) for name in ("indicators.py", "feed.py", "direct.py", "rules.py")]
+    code = ("indicators.py", "feed.py", "parsers.py", "quality.py", "registry.py", "rules.py", "sources.toml")
+    parts += [_stamp(HERE / name) for name in code]
     for base in (feed.cache(), feed.BUNDLED):
         if base.is_dir():
             parts += sorted(_stamp(p) for p in base.rglob("*") if p.is_file() and p.name != INDEX_CACHE)

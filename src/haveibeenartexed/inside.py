@@ -1,12 +1,17 @@
 """The server check: run on the IIS server, or point --root at a mounted disk image.
 
-Strictly read-only. It lists files, reads logs, and runs two read-only commands on
+Strictly read-only. It lists files, reads logs, hashes files, and runs two read-only commands on
 Windows (netstat -ano, and wevtutil qe for process creation events). It never writes, deletes,
 quarantines or changes a setting: remediation is a checklist for the admin, not an action.
+
+Files it flags, and every web script (.aspx .ashx .asmx .php .jsp) under the folders it walks, are
+hashed (MD5, SHA-1, SHA-256; files over 50 MB are skipped) and matched against the hash index. The
+outbound connections it collects are matched against the IP index and the console lists.
 """
 
 from __future__ import annotations
 
+import hashlib
 import os
 import platform
 import re
@@ -20,6 +25,9 @@ from .models import Signal
 from .rules import Rules
 
 MAX_FILES = 200_000  # stop walking a huge tree
+MAX_HASH = 50 * 1024 * 1024  # bytes: bigger files are not hashed
+SCRIPTS = (".aspx", ".ashx", ".asmx", ".php", ".jsp")
+HASH_WEIGHT = {"strong": "strong", "medium": "medium"}
 WALK = ("inetpub", "ProgramData", "Users/Public", "Windows/Temp")
 LOG_DIR = "inetpub/logs/LogFiles"
 LOG_LIMIT = 30  # newest log files read
@@ -53,6 +61,8 @@ class ServerReport:
     outbound: list[str] = field(default_factory=list)
     lineage: list[str] = field(default_factory=list)
     log: logs.LogReport | None = None
+    hashed: int = 0
+    contacts: list[Signal] = field(default_factory=list)  # outbound connections to listed ARTEX infrastructure
     signals: list[Signal] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     checklist: tuple[str, ...] = CHECKLIST
@@ -68,6 +78,7 @@ def _files(root: Path, rules: Rules, report: ServerReport) -> None:
             if target.exists():
                 report.files.append(FileHit(str(target), e["meaning"], e["weight"], e["source"]))
     index = rules.index
+    flagged: list[Path] = []
     feed_names = {i.value.lower(): i for i in index.values("file_name") if not i.value.endswith("-")}
     feed_prefixes = [i for i in index.values("file_name") if i.value.endswith("-")]
     weight = {"strong": "strong", "medium": "medium", "weak": "medium", "context": "medium"}
@@ -102,6 +113,69 @@ def _files(root: Path, rules: Rules, report: ServerReport) -> None:
                 break
     if not any((root / t).is_dir() for t in WALK):
         report.notes.append(f"none of {', '.join(WALK)} found under {root}: is this the system drive?")
+    flagged += [Path(h.path) for h in report.files if Path(h.path).is_file()]
+    _hashes(root, rules, report, flagged)
+
+
+def digests(path: Path) -> dict[str, str]:
+    """MD5, SHA-1 and SHA-256 of one file, read once. Empty when it is too big or unreadable."""
+    try:
+        if path.stat().st_size > MAX_HASH:
+            return {}
+        hashes = {"md5": hashlib.md5(usedforsecurity=False), "sha1": hashlib.sha1(usedforsecurity=False),
+                  "sha256": hashlib.sha256()}  # fmt: skip
+        with path.open("rb") as handle:
+            for block in iter(lambda: handle.read(1 << 20), b""):
+                for h in hashes.values():
+                    h.update(block)
+    except OSError:
+        return {}
+    return {name: h.hexdigest() for name, h in hashes.items()}
+
+
+def _hashes(root: Path, rules: Rules, report: ServerReport, flagged: list[Path]) -> None:
+    """Flagged files and web scripts under the walked folders, against the hash index."""
+    index = rules.index
+    candidates = list(dict.fromkeys(flagged))
+    for top in WALK:
+        base = root / top
+        if not base.is_dir():
+            continue
+        for folder, _dirs, files in os.walk(base, onerror=lambda _e: None):
+            candidates += [Path(folder) / n for n in files if n.lower().endswith(SCRIPTS)]
+            if len(candidates) > MAX_FILES:
+                break
+    known = {h.path for h in report.files}
+    for path in dict.fromkeys(candidates):
+        found = digests(path)
+        if not found:
+            continue
+        report.hashed += 1
+        for kind in ("sha256", "sha1", "md5"):
+            ind = index.get(kind, found[kind])
+            if not ind:
+                continue
+            weight = HASH_WEIGHT.get(ind.weight(index.today))
+            if not weight:
+                report.notes.append(f"{path}: hash listed at low confidence ({ind.credit}), context only")
+                break
+            meaning = f"listed ARTEX file hash: {ind.context or 'ARTEX file'}"
+            if ind.legit:
+                meaning += " (the source notes a legitimate binary: clean copies match too)"
+            if str(path) in known:
+                report.files = [h for h in report.files if h.path != str(path)]
+            report.files.append(FileHit(str(path), meaning, weight, ind.credit))
+            break
+
+
+def _contacts(rules: Rules, report: ServerReport) -> None:
+    from .sources.local import ip_signals
+
+    for address in report.outbound:
+        for signal in ip_signals(address, rules):
+            if signal.weight in ("strong", "medium"):
+                signal.short = f"outbound to {address}: {signal.short}"
+                report.contacts.append(signal)
 
 
 def _run(args: list[str]) -> str:
@@ -167,11 +241,13 @@ def check(root: str | None, rules: Rules, *, engine=None) -> ServerReport:  # no
     if windows and not root:
         _network(rules, report)
         _lineage(report)
+        _contacts(rules, report)
     else:
         report.notes.append("live checks (ports, connections, process lineage) run only on the server itself")
-    report.notes.append("patch state: not checked yet (needs the fix's KB number in the rules)")
-    if engine and report.outbound:
-        report.notes.append(f"{len(report.outbound)} outbound connections from this server")
+    if report.outbound:
+        report.notes.append(f"{len(report.outbound)} outbound connections checked against the IP index")
+    if report.hashed:
+        report.notes.append(f"{report.hashed:,} files hashed and checked against the hash index")
     _verdict(report)
     return report
 
@@ -179,6 +255,7 @@ def check(root: str | None, rules: Rules, *, engine=None) -> ServerReport:  # no
 def _verdict(report: ServerReport) -> None:
     strong = [f for f in report.files if f.weight == "strong"]
     log = report.log.server if report.log else "not artexed"
+    contact = [c for c in report.contacts if c.weight == "strong"]
     if strong or report.lineage or report.listening or log == "artexed":
         report.verdict = "artexed"
         why = []
@@ -191,9 +268,12 @@ def _verdict(report: ServerReport) -> None:
         if log == "artexed":
             why.append("a webshell answered requests")
         report.reason = "ARTEX got in: " + "; ".join(why)
+    elif contact:
+        report.verdict = "probably artexed"
+        report.reason = f"an outbound connection to listed ARTEX infrastructure: {contact[0].short}"
     elif log == "probably artexed":
         report.verdict, report.reason = log, report.log.story if report.log else ""
-    elif report.files or log == "artex knocked":
+    elif report.files or report.contacts or log == "artex knocked":
         report.verdict = "artex knocked"
         report.reason = report.log.story if report.log and log != "not artexed" else \
             "suspicious files, none of them a known payload"  # fmt: skip

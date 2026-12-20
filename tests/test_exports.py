@@ -33,4 +33,4 @@ def test_write_picks_format(tmp_path, attack_log, rules):
     for name in report.DEFAULT_NAMES + ("report.json",):
         path = report.write(str(tmp_path / name), items, rules.updated)
         assert path.stat().st_size > 0
-    assert (tmp_path / "report.html").read_text().startswith("<!doctype html>")
+    assert (tmp_path / "report.html").read_text(encoding="utf-8").startswith("<!doctype html>")

@@ -1,56 +1,144 @@
 # Sources
 
-Every source is **passive**: it is asked what it already recorded about an indicator. Nothing
-connects to the indicator itself. Weights are explained in [detection.md](detection.md).
+**Contents:** [Selection](#selection) · [The registry](#the-registry) · [ARTEX feeds](#artex-feeds) ·
+[Vendor repositories](#vendor-repositories) · [abuse.ch and OTX](#abusech-and-otx) ·
+[Online lookups](#online-lookups) · [Reference lists](#reference-lists) · [Keys](#keys) ·
+[Cache and updates](#cache-and-updates) · [What is sent](#what-is-sent)
 
-| Source | Key | Checks | What it adds | Weight |
+## Selection
+
+A source is used only if it attributes its data to ARTEX: an ARTEX-specific feed, a government
+alert, a vendor write-up or IOC file about ARTEX, or abuse.ch and OTX entries tagged ARTEX. Generic
+malware feeds and blocklists are not used, however good, because a hit on them says nothing about
+ARTEX and would turn every commodity C2 into an ARTEX verdict.
+
+Every row keeps its reporter, report link, first-seen date and the source's own context, so a hit
+can always be traced to the write-up behind it. How rows are cleaned, merged and graded is in
+[rules.md](rules.md).
+
+## The registry
+
+Every source is one entry in
+[`src/haveibeenartexed/sources.toml`](../src/haveibeenartexed/sources.toml): its id, name, kind,
+what it provides, URL or API, key, licence, refresh interval, parser, minimum row count and
+whether a snapshot may ship with the package. The README table, option 6 and the update loop all
+read it; nothing lists a source by hand. Adding a source is described in
+[CONTRIBUTING.md](../CONTRIBUTING.md#adding-a-source).
+
+| Kind | Meaning |
+|---|---|
+| `bulk` | a feed downloaded whole and matched locally. Nothing you check is sent to it |
+| `repo` | a vendor GitHub repository: every file with ARTEX in its path, at a pinned commit |
+| `lookup` | an online service asked per value, at check time |
+| `reference` | context lists: Tor exits, Tranco, the Public Suffix List. Never ARTEX indicators |
+
+## ARTEX feeds
+
+| Source | Read from | Notes |
+|---|---|---|
+| [CipherCortex artex-iocs](https://github.com/CipherCortex/artex-iocs) | `iocs.csv` | a daily sweep of public ARTEX reporting. `source_name` and `source_url` give the reporters. `host` rows are console sightings. `suspected` rows (the feed's "unconfirmed leads") and rows whose notes say the ARTEX link is unconfirmed or overlap-only are dropped |
+| [ThreatDefence agentic-attack-detections](https://github.com/ThreatDefence/agentic-attack-detections) | `iocs/indicators.csv`, `exposure/consoles.csv`, `exposure/artex-proxy-pool.csv`, `exposure/shodan-queries.csv` | rows whose `framework` includes ARTEX or its forks. The exposure files are the console and proxy lists; the queries feed the optional Shodan search. Rows described as legitimate services are shared services |
+| [AOF User-Agent Tracker](https://github.com/SakshamInABox/aof-ua-tracker) | `aof.s4.nz/data/user-agents.json` | ARTEX user agents, exact, wildcard and heuristic, with how each was chosen |
+| [ReversingLabs ARTEX IOCs](https://www.reversinglabs.com/blog/threat-researchers-notebook-detection-strategies-for-artex-and-related-forks) | the IOC CSV linked from the write-up | medium by default. Its `source` column (`talos\|reversinglabs`) names the other reporters |
+| [FBI FLASH-20261113-001](https://www.ic3.gov/csa/2026/261113.pdf) | `261113.csv` | high. Rows described by type (`IP Address`, `Domain`) are indicators; rows described by behaviour (`Outbound API calls`) are shared services, as the alert's own closing note warns |
+
+## Vendor repositories
+
+For each repository the tool reads the branch head through the GitHub commits API (an unchanged
+head costs no rate limit), lists the tree at that commit, keeps every `.txt`, `.csv`, `.json` and
+`.md` file whose path contains `artex` (any case), and downloads those files at the commit SHA.
+Unchanged files are reused by blob SHA.
+
+| Source | Branch | Notes |
+|---|---|---|
+| [Unit 42 timely threat intel](https://github.com/PaloAltoNetworks/Unit42-timely-threat-intel) | main | high. New ARTEX write-ups are picked up as they are published |
+| [Cisco Talos IOCs](https://github.com/Cisco-Talos/IOCs) | main | medium. Text lists and STIX bundles |
+| [Arctic Wolf wolf-tools](https://github.com/rtkwlf/wolf-tools) | main | medium. No ARTEX files at the time of writing; listed so they are read when they appear |
+| [ESET malware-ioc](https://github.com/eset/malware-ioc) | master | medium. Also `.adoc`, `.md5`, `.sha1` and `.sha256` files, the formats ESET publishes in |
+| [Sophos X-Ops IoCs](https://github.com/sophoslabs/IoCs) | master | medium. Files about NemesIIS are excluded: they are not ARTEX attribution |
+
+Files are read as free text. Sections headed as indicators or IOCs are read; reference, resource
+and credit sections are not, and neither are links to the repository itself. Defanged values
+(`[.]`, `hxxp`) are refanged. Plain values in prose are taken only from indicator sections, so a
+domain mentioned in a sentence does not become an indicator. STIX bundles are read by pattern.
+
+## abuse.ch and OTX
+
+| Source | Query | Confidence |
+|---|---|---|
+| [ThreatFox](https://threatfox.abuse.ch/browse/tag/ARTEX/) | `taginfo`, tag `ARTEX` | `confidence_level` 75 and up high, 50 to 74 medium, below 50 low |
+| [MalwareBazaar](https://bazaar.abuse.ch/browse/tag/ARTEX/) | `get_taginfo`, tag `ARTEX` | medium. SHA-256, SHA-1 and MD5 of each sample |
+| [URLhaus](https://urlhaus.abuse.ch/browse/tag/ARTEX/) | `tag`, tag `ARTEX` | medium |
+| [AlienVault OTX](https://otx.alienvault.com/browse/global/pulses?q=ARTEX) | pulse search for ARTEX, then each pulse's indicators | low. Pulses are community submissions: an OTX-only value never decides a verdict; it counts, as weak, only when another source agrees. Pulses not about ARTEX by name or tag are dropped |
+
+The three abuse.ch services need one free `ABUSECH_AUTH_KEY`; OTX needs `OTX_API_KEY`. Without
+them the sources are skipped quietly and option 6 says what they need. abuse.ch data is CC0, so its
+snapshots may ship; the release snapshot includes them when the key is available.
+
+## Online lookups
+
+Asked for the value being checked, at check time, unless `--offline` is set. Private and
+documentation addresses are never sent.
+
+| Source | Key | Checks | Adds | Weight |
 |---|---|---|---|---|
-| indicators | none | IP | the merged feeds and local rules: addresses and ranges; console lists; and in logs and on disk: markers, paths, webshells, payloads. See [rules.md](rules.md) | strong to context |
-| [Shodan InternetDB](https://internetdb.shodan.io) | none | IP | open ports (the ARTEX management console, traffic proxy and Sub2API ports), CVE matches, tags | weak, context |
-| [Shodan](https://www.shodan.io) | free tier | IP | per port: HTTP title, favicon (matched against the feeds), TLS certificate, console API routes in the page; ASN and organisation. Optionally, the published ARTEX search queries with your key (option 7) | strong |
-| [Censys](https://platform.censys.io) | free tier | IP | per port: HTML title, certificate; Censys threat labels; ASN | strong |
-| [GreyNoise](https://viz.greynoise.io) | optional | IP | mass scanner, known business service, or neither; last seen | context, benign |
-| [AbuseIPDB](https://www.abuseipdb.com) | free | IP | abuse reports and categories, ISP, usage type | context |
-| [Spur](https://spur.us) | paid | IP | VPN or proxy exit, residential proxy, or a hosting box with neither | context |
-| [AlienVault OTX](https://otx.alienvault.com) | optional | IP | pulses that mention ARTEX; first and last seen | strong to context |
-| [ThreatFox](https://threatfox.abuse.ch) | free | IP | IOC listings and their malware, C2 listings | strong, medium |
+| [Shodan](https://www.shodan.io) | `SHODAN_API_KEY` | IP | per port: HTTP title, favicon, TLS certificate, console API routes; ASN and organisation | strong for a console fingerprint |
+| [Censys](https://search.censys.io) | `CENSYS_API_ID` + `CENSYS_API_SECRET`, or `CENSYS_API_TOKEN` | IP | the same, plus Censys threat labels | strong for a fingerprint or label |
+| [Shodan InternetDB](https://internetdb.shodan.io) | none | IP | open ports, CVE matches, tags | weak, context |
+| [GreyNoise Community](https://viz.greynoise.io) | optional | IP | mass scanner, known business service | context, benign |
+| [AbuseIPDB](https://www.abuseipdb.com) | `ABUSEIPDB_API_KEY` | IP | abuse reports and categories | context |
+| [Spur](https://spur.us) | `SPUR_TOKEN` | IP | VPN, residential proxy or hosting | context |
+| [AlienVault OTX](https://otx.alienvault.com) | optional | IP, domain, URL, hash | pulses about ARTEX that name the value | one weak signal, only next to another source |
+| [ThreatFox](https://threatfox.abuse.ch) | `ABUSECH_AUTH_KEY` | IP, domain, URL, hash | IOCs tagged ARTEX, graded by abuse.ch confidence. Other malware families are context | strong to context |
 
-The indicator feeds are not lookups: they are downloaded once a day and matched locally, so
-nothing you check is sent to them. See [rules.md](rules.md#feeds).
+An open ARTEX port alone is never shown as a bare number: the finding reads "ARTEX management
+console port open", and the port appears only in `-v` output and the JSON evidence.
+
+## Reference lists
+
+| Source | Use |
+|---|---|
+| [Tor bulk exit list](https://check.torproject.org/torbulkexitlist) | a Tor exit is context. Next to another ARTEX signal it raises the verdict one level, never to ARTEX OPERATOR |
+| [Tranco](https://tranco-list.eu) | a registered domain in the top 10,000 is a widely used domain: `widely used domain (Tranco rank <n>)`, never a verdict. An explicitly listed subdomain of it is still matched |
+| [Public Suffix List](https://publicsuffix.org) | registered-domain matching, private suffixes included, so `abc.trycloudflare.com` is its own registered domain. Shipped with the `publicsuffixlist` package |
 
 ## Keys
 
-| Source | Environment variable | `config.toml` key | Sign up |
-|---|---|---|---|
-| Shodan | `SHODAN_API_KEY` | `shodan` | <https://account.shodan.io/register> |
-| Censys | `CENSYS_API_TOKEN` (a Platform personal access token) | `censys` | <https://accounts.censys.io/register> |
-| AbuseIPDB | `ABUSEIPDB_API_KEY` | `abuseipdb` | <https://www.abuseipdb.com/register> |
-| ThreatFox | `ABUSECH_AUTH_KEY` | `threatfox` | <https://auth.abuse.ch> |
-| Spur | `SPUR_TOKEN` | `spur` | <https://spur.us> |
-| GreyNoise | `GREYNOISE_API_KEY` | `greynoise` | <https://viz.greynoise.io> |
-| AlienVault OTX | `OTX_API_KEY` | `otx` | <https://otx.alienvault.com> |
+| Variable | `config.toml` key | Used by |
+|---|---|---|
+| `ABUSECH_AUTH_KEY` | `ABUSECH_AUTH_KEY` or `threatfox` | ThreatFox, MalwareBazaar, URLhaus feeds; ThreatFox lookups |
+| `SHODAN_API_KEY` | `SHODAN_API_KEY` or `shodan` | Shodan lookups and queries |
+| `CENSYS_API_ID`, `CENSYS_API_SECRET` | `censys_id`, `censys_secret` | Censys Search API v2 |
+| `CENSYS_API_TOKEN` | `censys` | Censys Platform API |
+| `OTX_API_KEY` | `OTX_API_KEY` or `otx` | OTX pulse feed; higher lookup limits |
+| `ABUSEIPDB_API_KEY` | `abuseipdb` | AbuseIPDB |
+| `GREYNOISE_API_KEY` | `greynoise` | higher GreyNoise limits |
+| `SPUR_TOKEN` | `spur` | Spur |
+| `GITHUB_TOKEN` | `github` | the vendor repositories: 5,000 GitHub API requests an hour instead of 60 |
 
-The abuse.ch key also turns on the ThreatFox and URLhaus indicator feeds, and the OTX key the OTX
-pulse feed. See [rules.md](rules.md#feeds).
-
-Each variable can also be written with the `HAVEIBEENARTEXED_` prefix, such as
-`HAVEIBEENARTEXED_SHODAN_API_KEY`, which wins over the plain name. The config file is
-`~/.config/haveibeenartexed/config.toml`:
+Environment variables win over the file, and `HAVEIBEENARTEXED_<VARIABLE>` wins over the plain
+name. The file is `~/.config/haveibeenartexed/config.toml`:
 
 ```toml
 [keys]
-shodan = "..."
-censys = "..."
+ABUSECH_AUTH_KEY = "..."
+SHODAN_API_KEY = "..."
 ```
 
-## When a source fails
+## Cache and updates
 
-A source that failed says why under the result ("rate limited", "key rejected", "HTTP 500"). A
-failure never counts as a clean answer. Sources skipped for lack of a key are listed only with
-`-v`, on one line: "not checked (no key): …".
+| | |
+|---|---|
+| Where | `~/.cache/haveibeenartexed/<id>/` (or `$XDG_CACHE_HOME`), one folder per source |
+| `meta.json` | `fetched_at`, ETag and Last-Modified per file, the upstream commit, `rows_by_type`, and `dropped` with the reason for each dropped row |
+| When | in the background at start, for each source whose interval has passed. Option 7 and `--update` refresh every source now |
+| How | conditional requests (`If-None-Match`, `If-Modified-Since`); for repositories, the branch head commit. Nothing changed upstream, nothing downloaded |
+| Validation | the download is parsed in a scratch folder first. Wrong columns, a web page instead of data, or fewer rows than the source's `min_rows`, and the download is rejected and the previous copy kept |
+| First run | the bundled snapshots in `src/haveibeenartexed/data/feed/`, where the licence allows; the rest after the first update |
+| Index | all sources merge into one index, rebuilt only when a source file changes, and saved as `index.pickle` |
 
 ## What is sent
 
-Only the indicator itself: the IP address. Nothing from your logs or your server is
-sent anywhere. The feed updates download public files from GitHub and `aof.s4.nz`, and send
-nothing. The web interface keeps no record of what was checked.
+To an online lookup: only the value being checked. To a bulk source or repository: nothing; the
+tool downloads public files. Nothing from your logs or your server leaves the machine. The web
+interface keeps no record of what was checked.

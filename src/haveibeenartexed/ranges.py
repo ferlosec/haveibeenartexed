@@ -30,6 +30,10 @@ class RangeReport:
     exposed: list[str] = field(default_factory=list)  # your addresses on an ARTEX console list
 
 
+def public_network(network: ipaddress.IPv4Network | ipaddress.IPv6Network) -> bool:
+    return network.is_global
+
+
 def expand(text: str) -> tuple[list[str], list[str], list[str]]:
     """Addresses, the ranges they came from, and complaints."""
     addresses: list[str] = []
@@ -40,7 +44,7 @@ def expand(text: str) -> tuple[list[str], list[str], list[str]]:
         except ValueError:
             problems.append(f"{part} is not an IP address or range")
             continue
-        if not network.is_global:
+        if not public_network(network):
             problems.append(f"{part} is private or reserved: scanners cannot see it")
             continue
         ranges.append(str(network))

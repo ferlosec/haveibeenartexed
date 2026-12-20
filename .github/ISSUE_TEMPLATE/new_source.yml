@@ -1,0 +1,44 @@
+name: New source
+description: A feed, repository or alert that attributes indicators to ARTEX.
+title: "New source: "
+labels: ["new source"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Sources are added only if they tie their data to ARTEX. Generic malware feeds and blocklists are out of scope.
+  - type: input
+    id: url
+    attributes:
+      label: Where it is published
+      placeholder: https://
+    validations:
+      required: true
+  - type: textarea
+    id: attribution
+    attributes:
+      label: How it attributes to ARTEX
+      description: A tag, a dedicated file, an ARTEX report, a confidence field. Quote the source's own wording.
+    validations:
+      required: true
+  - type: dropdown
+    id: provides
+    attributes:
+      label: What it provides
+      multiple: true
+      options: [IPs, domains, URLs, hashes, user agents, console sightings]
+  - type: input
+    id: format
+    attributes:
+      label: Format and update cadence
+      placeholder: CSV, updated daily
+  - type: input
+    id: licence
+    attributes:
+      label: Licence or terms
+      description: Decides whether a snapshot may ship with the package or the source stays cache only.
+  - type: input
+    id: key
+    attributes:
+      label: Key needed
+      placeholder: none

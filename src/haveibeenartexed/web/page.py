@@ -6,20 +6,18 @@ Links are only made for http(s) addresses, and indicators are defanged so they s
 
 from __future__ import annotations
 
+from dataclasses import asdict
 from html import escape
 from typing import Any
 
-from .. import __author__, __version__
+from .. import __author__, __version__, registry
 from ..art import KICKER, NAME, WHAT, art_html
-from ..feed import SPECS
 from ..inside import ServerReport
 from ..logs import LogReport
 from ..models import Finding
 from ..score import RANK, WORD
-from ..sources import ALL
-from ..sources.base import NoKey
 
-KIND = {"ip": "IP", "user_agent": "UA"}
+KIND = {"ip": "IP", "user_agent": "UA", "domain": "Domain", "url": "URL", "hash": "Hash"}
 ORDER = ("strong", "medium", "weak", "context", "benign")
 GUIDE = (
     ("Your server, logs or IP ranges", (
@@ -28,11 +26,12 @@ GUIDE = (
         ("artex knocked", "ARTEX probed you, but nothing got through"),
         ("not artexed", "no ARTEX signals in what was checked"),
     )),
-    ("An IP address or user agent", (
-        ("artex operator", "ARTEX console fingerprint confirmed: title, cert or Sub2API"),
-        ("likely artex", "framework user agent or agent timing, plus a second signal"),
-        ("possible artex", "one weak signal only, such as an ARTEX management console port open"),
-        ("no artex signal", "nothing links it to ARTEX"),
+    ("An IP, domain, URL, hash or user agent", (
+        ("artex operator", "an ARTEX console seen on the IP in the last 30 days, or a console fingerprint"),
+        ("likely artex", "a high-confidence ARTEX indicator, or independent signals that agree"),
+        ("possible artex", "a medium-confidence indicator, or one weak signal only, such as an ARTEX management "
+                           "console port open"),
+        ("no artex signal", "nothing ties it to ARTEX; shared services and low-confidence rows are context"),
     )),
 )  # fmt: skip
 
@@ -42,7 +41,7 @@ def t(value: Any) -> str:
 
 
 def defang(value: str) -> str:
-    return value.replace(".", "[.]")
+    return value.replace(".", "[.]").replace("http", "hxxp")
 
 
 def link(href: str | None, text: str) -> str:
@@ -83,8 +82,8 @@ def form(status: str = "") -> str:
     note = t(status) if status else "One per line. A pasted web server log is triaged as a whole."
     return (
         '<form method="post" action="/check" autocomplete="off">\n'
-        '<label for="text"><span class="prompt">haveibeenartexed&gt;</span> IP addresses, user agents '
-        "or log lines</label>\n"
+        '<label for="text"><span class="prompt">haveibeenartexed&gt;</span> Check an IP, domain, URL or hash, '
+        "a user agent, or paste log lines</label>\n"
         '<textarea id="text" name="text" rows="4" spellcheck="false" required autofocus></textarea>\n'
         f'<div class="actions"><button type="submit">Check</button><p class="soft">{note}</p></div>\n</form>\n'
         '<div id="results">\n'
@@ -96,13 +95,23 @@ def rows(items: list[tuple[str, str]]) -> str:
 
 
 def _hit(e: dict[str, Any]) -> str:
-    """value · confidence · context, then the original source, linked."""
-    line = f"{t(e['indicator'])} · {t(e['confidence'])} confidence"
+    """value · confidence, then who reported it, what for, first seen and the report, linked."""
+    value = defang(e["indicator"]) if e.get("type") in ("domain", "url", "ipv4", "ipv6") else e["indicator"]
+    lines = [f"{t(value)} · {t(e['confidence'])} confidence"]
+    who = ", ".join(e.get("reporters") or []) or e.get("source", "")
+    if who:
+        count = f" ({e['reports']} reports, {len(e.get('feeds') or [])} feeds)" if e.get("reports") else ""
+        lines.append(f"Reported by {t(who)}{t(count)}")
     if e.get("context"):
-        line += f" · {t(e['context'])}"
-    credit = link(e.get("source_url"), e.get("source", "")) if e.get("source") else ""
-    history = f"<br>{t(e['historical'])}" if e.get("historical") else ""
-    return f'<span class="detail">{line}<br>{credit}{history}</span>'
+        lines.append(f"Used for {t(e['context'])}")
+    if e.get("first_seen"):
+        lines.append(f"First seen {t(e['first_seen'])}")
+    if e.get("source_url"):
+        lines.append("Report " + link(e.get("source_url"), e.get("source_url", "")))
+    for key in ("legit", "raised", "historical"):
+        if e.get(key):
+            lines.append(t(e[key]))
+    return f'<span class="detail">{"<br>".join(lines)}</span>'
 
 
 def signal_table(signals: list[dict[str, Any]]) -> str:
@@ -121,7 +130,7 @@ def card(f: Finding | dict[str, Any]) -> str:
     d = f.as_dict() if isinstance(f, Finding) else f
     target, facts = d["target"], d["facts"]
     strongish = [s for s in d["signals"] if s["weight"] in RANK]
-    shown = defang(target["value"]) if target["kind"] == "ip" else target["value"]
+    shown = defang(target["value"]) if target["kind"] in ("ip", "domain", "url") else target["value"]
     about = " | ".join(t(x) for x in [shown, facts.get("asn"), facts.get("org"), facts.get("network")] if x)
     items = [(KIND.get(target["kind"], target["kind"]), about)]
     if facts.get("first_seen") or facts.get("last_seen"):
@@ -187,13 +196,15 @@ def server_card(r: ServerReport) -> str:
         f"<tr><td><b>{t(h.path)}</b> {t(h.meaning)}" + f'</td><td class="w-{t(h.weight)}">{t(h.weight)}</td></tr>'
         for h in r.files
     )
-    items = [("Checked", t(r.root) + " (read-only)")]
+    items = [("Checked", t(r.root))]
     if found:
         items.append(("Found", f'<table class="signals">{found}</table>'))
     if r.lineage:
         items.append(("Lineage", "<br>".join(t(x) for x in r.lineage)))
     if r.listening:
         items.append(("Listening", "an ARTEX port is listening on this server"))
+    if r.contacts:
+        items.append(("Contacts", signal_table([asdict(c) for c in r.contacts])))
     for note in r.notes:
         items.append(("", f'<span class="soft">{t(note)}</span>'))
     return (
@@ -208,21 +219,21 @@ def guide() -> str:
         parts.append(f"<h3>{t(title)}</h3><table>")
         parts += [f"<tr><td>{band(v)}</td><td>{t(m)}</td></tr>" for v, m in entries]
         parts.append("</table>")
-    parts.append('<p class="soft">Every verdict lists its evidence and the source behind it.</p></details>')
+    parts.append("</details>")
     return "".join(parts)
 
 
 def sources_table() -> str:
     out = []
-    for cls in ALL:
-        s = cls()
-        try:
-            state, ready = ("ready" if s.key_name and s.key() else "no key needed"), True
-        except NoKey:
-            state, ready = "needs a key", False
-        out.append(f"<tr><td>{link(s.site, s.title) if s.site else t(s.title)}</td>"
+    for source in registry.load():
+        if source.kind == "lookup" or source.key_env:
+            ready = source.ready
+            state = ("key set" if source.has_key else "no key needed") if ready else f"needs {source.key_label}"
+        else:
+            ready, state = True, source.updates
+        out.append(f"<tr><td>{link(source.site, source.name)}</td>"
                    f'<td class="{"ok" if ready else "soft"}">{t(state)}</td>'
-                   f'<td class="soft">{t(", ".join(KIND[k] for k in s.kinds))}</td></tr>')  # fmt: skip
+                   f'<td class="soft">{t(", ".join(source.provides))}</td></tr>')  # fmt: skip
     return f'<details class="guide"><summary>[6] Sources and API keys</summary><table>{"".join(out)}</table></details>'
 
 
@@ -230,10 +241,9 @@ def footer(*, live: bool = True) -> str:
     extras = guide() + sources_table() if live else guide()
     return (
         f"</div>\n{extras}\n"
-        f'<p class="note">Passive lookups only. {t(NAME)} never connects to the IP. Read-only on the server. '
-        + "Indicators from "
-        + ", ".join(f'<a href="{t(spec.homepage)}">{t(spec.name)}</a>' for spec in SPECS)
-        + " (all MIT licence) and local rules.</p>\n"
+        '<p class="note">Indicators from '
+        + ", ".join(link(s.site, s.name) for s in registry.load() if s.indicators)
+        + ", each under its own licence (option 6), and local rules.</p>\n"
         + "</div></div>\n</body>\n</html>\n"
     )
 

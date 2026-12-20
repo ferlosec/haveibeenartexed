@@ -1,0 +1,377 @@
+# HaveIBeenArtexed source registry: every source the tool reads, in one place.
+#
+# Adding a source is an entry here plus, if its format is new, a parser in parsers.py, a fixture
+# in tests/data/sources/<id>/ and a test. CONTRIBUTING.md walks through it.
+#
+# Fields
+#   id          folder name in the cache (~/.cache/haveibeenartexed/<id>/) and in data/feed/
+#   name        shown on hits, in option 6 and in the README sources table
+#   kind        bulk       a feed downloaded whole and kept in the cache
+#               repo       a vendor GitHub repository: every file whose path matches /artex/i
+#               lookup     an online per-value lookup, asked at check time
+#               reference  context lists (Tor exits, Tranco, the Public Suffix List). Never ARTEX indicators
+#   provides    ip, domain, url, hash, user_agent, console, shared_service, context
+#   url         a single file. files = { name = url } for several
+#   api         a POST endpoint; json = {...} or form = {...} is the body
+#   repo        owner/name on GitHub. With kind = "bulk" the commit SHA is recorded in meta.json
+#   branch      for kind = "repo": the branch to list
+#   extensions  for kind = "repo": file types read (default .txt .csv .json .md)
+#   exclude     for kind = "repo": paths matching this regular expression are skipped
+#   key_env     environment variable(s) the source needs. key_optional = true: works without it
+#   licence     the data licence
+#   interval    how often the cache is refreshed: 1d, 7d
+#   bundled     true only when the licence allows shipping a snapshot inside the package
+#   parser      the function in parsers.py that reads the downloaded files
+#   confidence  for sources with no confidence field of their own: what their rows are worth
+#   min_rows    a download with fewer usable rows is rejected and the old copy kept
+#   reporter    who publishes the rows, for sources whose rows do not name a reporter
+#   homepage    where a person reads the source
+
+# ---------------------------------------------------------------- A. ARTEX aggregated feeds
+
+[[source]]
+id = "ciphercortex"
+name = "CipherCortex artex-iocs"
+kind = "bulk"
+provides = ["ip", "domain", "url", "hash", "user_agent", "console", "shared_service"]
+url = "https://raw.githubusercontent.com/CipherCortex/artex-iocs/main/iocs.csv"
+repo = "CipherCortex/artex-iocs"
+licence = "MIT"
+interval = "1d"
+bundled = true
+parser = "ciphercortex"
+min_rows = 1000
+
+[[source]]
+id = "threatdefence"
+name = "ThreatDefence agentic-attack-detections"
+kind = "bulk"
+provides = ["ip", "domain", "url", "hash", "user_agent", "console", "shared_service"]
+repo = "ThreatDefence/agentic-attack-detections"
+licence = "MIT"
+interval = "1d"
+bundled = true
+parser = "threatdefence"
+min_rows = 100
+
+[source.files]
+"indicators.csv" = "https://raw.githubusercontent.com/ThreatDefence/agentic-attack-detections/main/iocs/indicators.csv"
+"consoles.csv" = "https://raw.githubusercontent.com/ThreatDefence/agentic-attack-detections/main/exposure/consoles.csv"
+"artex-proxy-pool.csv" = "https://raw.githubusercontent.com/ThreatDefence/agentic-attack-detections/main/exposure/artex-proxy-pool.csv"
+"shodan-queries.csv" = "https://raw.githubusercontent.com/ThreatDefence/agentic-attack-detections/main/exposure/shodan-queries.csv"
+
+[[source]]
+id = "aof"
+name = "AOF User-Agent Tracker"
+kind = "bulk"
+provides = ["user_agent"]
+url = "https://aof.s4.nz/data/user-agents.json"
+homepage = "https://github.com/SakshamInABox/aof-ua-tracker"
+licence = "MIT"
+interval = "1d"
+bundled = true
+parser = "aof"
+min_rows = 50
+
+# ---------------------------------------------------------------- B. Primary vendor files
+
+[[source]]
+id = "reversinglabs"
+name = "ReversingLabs ARTEX IOCs"
+reporter = "ReversingLabs"
+kind = "bulk"
+provides = ["ip", "domain", "url", "hash"]
+url = "https://3375217.fs1.hubspotusercontent-na1.net/hubfs/3375217/ReveringLabs_IOCs_artex.csv"
+homepage = "https://www.reversinglabs.com/blog/threat-researchers-notebook-detection-strategies-for-artex-and-related-forks"
+licence = "ReversingLabs, cache only"
+interval = "1d"
+bundled = false
+parser = "vendor_csv"
+confidence = "medium"
+min_rows = 500
+
+[[source]]
+id = "fbi"
+name = "FBI FLASH-20261113-001"
+reporter = "FBI FLASH-20261113-001"
+kind = "bulk"
+provides = ["ip", "domain", "url", "hash", "shared_service"]
+url = "https://www.ic3.gov/CSA/2026/261113.csv"
+homepage = "https://www.ic3.gov/csa/2026/261113.pdf"
+licence = "US government work, no copyright"
+interval = "1d"
+bundled = true
+parser = "fbi"
+confidence = "high"
+min_rows = 10
+
+# ---------------------------------------------------------------- C. Vendor IOC repositories on GitHub
+# Each tree is listed daily; files whose path matches /artex/i are read at the listed commit.
+
+[[source]]
+id = "unit42"
+name = "Unit 42 timely threat intel"
+reporter = "Palo Alto Networks Unit 42"
+kind = "repo"
+provides = ["ip", "domain", "url", "hash", "user_agent"]
+repo = "PaloAltoNetworks/Unit42-timely-threat-intel"
+branch = "main"
+licence = "GPL-3.0, cache only"
+interval = "1d"
+bundled = false
+parser = "repo"
+confidence = "high"
+
+[[source]]
+id = "talos"
+name = "Cisco Talos IOCs"
+reporter = "Cisco Talos"
+kind = "repo"
+provides = ["ip", "domain", "url", "hash"]
+repo = "Cisco-Talos/IOCs"
+branch = "main"
+licence = "CC0-1.0"
+interval = "1d"
+bundled = true
+parser = "repo"
+confidence = "medium"
+
+[[source]]
+id = "arcticwolf"
+name = "Arctic Wolf wolf-tools"
+reporter = "Arctic Wolf"
+kind = "repo"
+provides = ["ip", "domain", "url", "hash"]
+repo = "rtkwlf/wolf-tools"
+branch = "main"
+licence = "no licence stated, cache only"
+interval = "1d"
+bundled = false
+parser = "repo"
+confidence = "medium"
+
+[[source]]
+id = "eset"
+name = "ESET malware-ioc"
+reporter = "ESET"
+kind = "repo"
+provides = ["ip", "domain", "url", "hash"]
+repo = "eset/malware-ioc"
+branch = "master"
+extensions = [".txt", ".csv", ".json", ".md", ".adoc", ".md5", ".sha1", ".sha256"]
+licence = "BSD-2-Clause, cache only"
+interval = "1d"
+bundled = false
+parser = "repo"
+confidence = "medium"
+
+[[source]]
+id = "sophos"
+name = "Sophos X-Ops IoCs"
+reporter = "Sophos X-Ops"
+kind = "repo"
+provides = ["ip", "domain", "url", "hash"]
+repo = "sophoslabs/IoCs"
+branch = "master"
+exclude = "(?i)nemesiis"
+licence = "no licence stated, cache only"
+interval = "1d"
+bundled = false
+parser = "repo"
+confidence = "medium"
+
+# ---------------------------------------------------------------- D. abuse.ch (free Auth-Key)
+
+[[source]]
+id = "threatfox"
+name = "ThreatFox"
+kind = "bulk"
+provides = ["ip", "domain", "url", "hash"]
+api = "https://threatfox-api.abuse.ch/api/v1/"
+json = { query = "taginfo", tag = "ARTEX", limit = 1000 }
+key_env = ["ABUSECH_AUTH_KEY"]
+key_header = "Auth-Key"
+homepage = "https://threatfox.abuse.ch/browse/tag/ARTEX/"
+licence = "CC0-1.0"
+interval = "1d"
+bundled = true
+parser = "threatfox"
+
+[[source]]
+id = "malwarebazaar"
+name = "MalwareBazaar"
+kind = "bulk"
+provides = ["hash"]
+api = "https://mb-api.abuse.ch/api/v1/"
+form = { query = "get_taginfo", tag = "ARTEX", limit = "1000" }
+key_env = ["ABUSECH_AUTH_KEY"]
+key_header = "Auth-Key"
+homepage = "https://bazaar.abuse.ch/browse/tag/ARTEX/"
+licence = "CC0-1.0"
+interval = "1d"
+bundled = true
+parser = "malwarebazaar"
+confidence = "medium"
+
+[[source]]
+id = "urlhaus"
+name = "URLhaus"
+kind = "bulk"
+provides = ["url"]
+api = "https://urlhaus-api.abuse.ch/v1/tag/"
+form = { tag = "ARTEX" }
+key_env = ["ABUSECH_AUTH_KEY"]
+key_header = "Auth-Key"
+homepage = "https://urlhaus.abuse.ch/browse/tag/ARTEX/"
+licence = "CC0-1.0"
+interval = "1d"
+bundled = true
+parser = "urlhaus"
+confidence = "medium"
+
+# ---------------------------------------------------------------- E. Community intel
+
+[[source]]
+id = "otx"
+name = "AlienVault OTX pulses"
+kind = "bulk"
+provides = ["ip", "domain", "url", "hash"]
+api = "https://otx.alienvault.com/api/v1/search/pulses"
+key_env = ["OTX_API_KEY"]
+key_header = "X-OTX-API-KEY"
+homepage = "https://otx.alienvault.com/browse/global/pulses?q=ARTEX"
+licence = "OTX terms, cache only"
+interval = "1d"
+bundled = false
+parser = "otx"
+confidence = "low"
+community = true
+
+# ---------------------------------------------------------------- F. Internet scan data and per-IP context
+# Your own accounts, through their APIs only. Never web scraping.
+
+[[source]]
+id = "shodan"
+name = "Shodan"
+kind = "lookup"
+provides = ["ip", "console"]
+key_env = ["SHODAN_API_KEY"]
+homepage = "https://www.shodan.io"
+signup = "https://account.shodan.io/register"
+licence = "Shodan terms, your account"
+note = "host lookups, and with --update --shodan the published ARTEX console queries"
+
+[[source]]
+id = "censys"
+name = "Censys"
+kind = "lookup"
+provides = ["ip", "console"]
+key_env = ["CENSYS_API_ID", "CENSYS_API_SECRET"]
+key_alt = ["CENSYS_API_TOKEN"]
+homepage = "https://search.censys.io"
+signup = "https://accounts.censys.io/register"
+licence = "Censys terms, your account"
+note = "host lookups against the console fingerprints in rules/iocs.toml"
+
+[[source]]
+id = "internetdb"
+name = "Shodan InternetDB"
+kind = "lookup"
+provides = ["ip", "context"]
+homepage = "https://internetdb.shodan.io"
+licence = "Shodan terms"
+note = "open ports and tags, no key"
+
+[[source]]
+id = "greynoise"
+name = "GreyNoise Community"
+kind = "lookup"
+provides = ["ip", "context"]
+key_env = ["GREYNOISE_API_KEY"]
+key_optional = true
+homepage = "https://viz.greynoise.io"
+licence = "GreyNoise terms"
+note = "mass-scanner and business-service context"
+
+[[source]]
+id = "abuseipdb"
+name = "AbuseIPDB"
+kind = "lookup"
+provides = ["ip", "context"]
+key_env = ["ABUSEIPDB_API_KEY"]
+homepage = "https://www.abuseipdb.com"
+signup = "https://www.abuseipdb.com/register"
+licence = "AbuseIPDB terms, your account"
+note = "abuse report context"
+
+[[source]]
+id = "spur"
+name = "Spur"
+kind = "lookup"
+provides = ["ip", "context"]
+key_env = ["SPUR_TOKEN"]
+homepage = "https://spur.us"
+signup = "https://spur.us"
+licence = "Spur terms, your account"
+note = "VPN, proxy and hosting context"
+
+[[source]]
+id = "otx-lookup"
+name = "AlienVault OTX lookup"
+kind = "lookup"
+provides = ["ip", "domain", "url", "hash"]
+key_env = ["OTX_API_KEY"]
+key_optional = true
+homepage = "https://otx.alienvault.com"
+licence = "OTX terms"
+note = "community pulses that name the value; weak at most, only pulses about ARTEX count"
+
+[[source]]
+id = "threatfox-lookup"
+name = "ThreatFox lookup"
+kind = "lookup"
+provides = ["ip", "domain", "url", "hash"]
+key_env = ["ABUSECH_AUTH_KEY"]
+homepage = "https://threatfox.abuse.ch"
+signup = "https://auth.abuse.ch"
+licence = "CC0-1.0"
+note = "IOCs that name the value, graded by abuse.ch confidence; other malware families are context"
+
+# ---------------------------------------------------------------- G. Reference lists (context only)
+
+[[source]]
+id = "tor"
+name = "Tor bulk exit list"
+kind = "reference"
+provides = ["context"]
+url = "https://check.torproject.org/torbulkexitlist"
+homepage = "https://check.torproject.org"
+licence = "Tor Project, cache only"
+interval = "1d"
+bundled = false
+parser = "tor"
+min_rows = 100
+note = "raises an IP one level, only next to another ARTEX signal"
+
+[[source]]
+id = "tranco"
+name = "Tranco top sites"
+kind = "reference"
+provides = ["shared_service"]
+url = "https://tranco-list.eu/top-1m.csv.zip"
+homepage = "https://tranco-list.eu"
+licence = "Tranco terms, cache only"
+interval = "7d"
+bundled = false
+parser = "tranco"
+min_rows = 10000
+note = "a registered domain in the top 10,000 is a widely used domain, never an ARTEX verdict alone"
+
+[[source]]
+id = "psl"
+name = "Public Suffix List"
+kind = "reference"
+provides = ["context"]
+homepage = "https://publicsuffix.org"
+licence = "MPL-2.0, shipped in the publicsuffixlist package"
+note = "registered-domain matching; updated with the package"

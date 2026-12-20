@@ -1,12 +1,19 @@
 type,indicator,first_reported,source_url,source_name,confidence,notes,added
-ipv4,207.5.195.93,,https://example.com/rl | https://example.com/eye,ReversingLabs IOC CSV | Eye Security,confirmed,ARTEX & Forks Infrastructure,2026-12-01
-ipv4,213.111.150.145,2026-11-05,https://example.com/darktrace,Darktrace,suspected,Darktrace Financial-Sector Case,2026-12-01
+ipv4,192.0.2.93,,https://example.com/rl | https://example.com/eye,ReversingLabs IOC CSV | Eye Security,confirmed,ARTEX & Forks Infrastructure,2026-12-01
+ipv4,192.0.2.145,2026-11-05,https://example.com/darktrace,Darktrace,suspected,Darktrace Financial-Sector Case,2026-12-01
 ipv4,198.18.0.7,2026-10-21,https://example.com/cc,Microsoft,pivot-medium,Seen again,2026-12-01
 user_agent,python-requests/2.34.2,2026-12-01,https://example.com/cc,Somebody,confirmed,generic client seen in an intrusion,2026-12-01
-domain,*.dnslog.cn,2026-12-11,https://example.com/aw,arcticwolf.com,confirmed,public OOB service,2026-12-01
-ip_port,108.181.48.111:8000,2026-12-15,https://example.com/nf,norforge.com,confirmed,console,2026-12-01
-cidr,102.220.160.0/22,2026-08-27,https://example.com/exa,Exaforce,suspected,SILENT CLAIMANT,2026-12-01
+domain,*.oast.example.com,2026-12-11,https://example.com/aw,arcticwolf.com,confirmed,public OOB service,2026-12-01
+ip_port,198.51.100.111:8000,2026-12-15,https://example.com/nf,norforge.com,confirmed,console,2026-12-01
+cidr,198.51.100.128/27,2026-08-27,https://example.com/exa,Exaforce,suspected,SILENT CLAIMANT,2026-12-01
 md5,46E6D7B5ED6F14B6D8D4DE59D449E8D6,2026-12-03,https://example.com/sophos,sophos.com,confirmed,operator tool,2026-12-01
 url_path,/artex-cc-path/run,2026-12-13,https://example.com/so,socradar.io,confirmed,probe path,2026-12-01
 host,198.18.0.120,2025-01-10,https://example.com/shodan,Shodan (pivot),pivot-high,ports=8787; pivot=Censys export: ARTEX console title,2026-12-17
 email,artex.ops@example.org,2026-11-26,https://example.com/divd,DIVD,confirmed,ignored type,2026-12-01
+ipv4,192.0.2.150,2026-11-01,https://example.com/overlap,Example Labs,confirmed,overlap only with another framework; ARTEX link unconfirmed,2026-12-01
+ipv4,192.0.2.151,2026-12-10,https://example.com/blog/global-nemesiis-pandemic/,SOCRadar,confirmed,NemesIIS exploitation source,2026-12-01
+domain,*.artex-relay.example.net,2026-12-01,https://example.com/relay,Example Labs,confirmed,ARTEX relay subdomains,2026-12-01
+domain,c2.example.edu,2026-12-01,https://example.com/edu,Example Labs,confirmed,ARTEX callback on a widely used domain,2026-12-01
+domain,example.edu,2026-12-01,https://example.com/edu,Example Labs,confirmed,ARTEX agents fetched from it,2026-12-01
+url,https://oast.example.com/t/abc123,2026-12-02,https://example.com/oast,Example Labs,confirmed,callback token used by one intrusion,2026-12-01
+sha256,7f0c5b1e2d3a4f5e6d7c8b9a0f1e2d3c4b5a69788796a5b4c3d2e1f00a1b2c3d,2026-12-02,https://example.com/tool,Example Labs,confirmed,legitimate signed admin tool dropped by ARTEX operators,2026-12-01

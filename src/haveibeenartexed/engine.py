@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 
-from . import net, ua
+from . import net, quality, ua
 from .models import Asked, Finding, Signal, Target
 from .rules import Rules
-from .score import finish
+from .score import finish, raise_one
 from .sources import for_kind
 from .sources.base import NoKey, Source
 from .targets import public_ip
@@ -53,7 +53,7 @@ class Engine:
             finding.signals = ua.analyse(target.value, self.rules)
             finding.asked = [Asked("user agent rules", "hit" if finding.signals else "miss")]
             return finish(finding)
-        if target.kind != "ip":
+        if target.kind not in ("ip", "domain", "url", "hash"):
             return finish(finding)
         sources = self._sources(target.kind)
         if target.kind == "ip" and not public_ip(target.value):
@@ -64,4 +64,40 @@ class Engine:
             finding.signals += signals
             finding.asked.append(asked)
             merge(finding.facts, facts)
-        return finish(finding)
+        if target.kind == "domain":
+            self._embedded(finding)
+        finish(finding)
+        if target.kind == "ip":
+            self._tor(finding)
+        return finding
+
+    def _embedded(self, finding: Finding) -> None:
+        """a.b.c.d.<service> resolves to a.b.c.d by construction: the IP check runs on it too."""
+        address = quality.embedded_ip(finding.target.value)
+        if not address:
+            return
+        inner = self.check(Target("ip", address, f"inside {finding.target.value}"))
+        finding.facts["embedded_ip"] = address
+        for s in inner.signals:
+            s.short = f"embedded IP {address}: {s.short}"
+            s.evidence = {**s.evidence, "embedded_ip": address}
+            finding.signals.append(s)
+        finding.asked += inner.asked
+        if not inner.signals:
+            finding.signals.append(Signal("embedded IP", "context", "network",
+                                          f"the name carries the IP {address}; nothing links that IP to ARTEX",
+                                          "indicators", short=f"embedded IP {address}: nothing found",
+                                          evidence={"embedded_ip": address}))  # fmt: skip
+
+    def _tor(self, finding: Finding) -> None:
+        """A Tor exit raises an IP one level, only next to another ARTEX signal."""
+        if finding.target.value not in self.rules.index.tor:
+            return
+        signal = Signal("Tor exit", "context", "network", "listed in the Tor bulk exit list today", "Tor Project",
+                        "https://check.torproject.org", "Tor exit node", evidence={"list": "tor"})  # fmt: skip
+        if finding.verdict != "possible artex":  # nothing to support, or already likely; operator needs a console
+            finding.signals.append(signal)
+            finish(finding)
+            return
+        signal.short = "Tor exit node, next to an ARTEX signal: one level up"
+        raise_one(finding, signal)

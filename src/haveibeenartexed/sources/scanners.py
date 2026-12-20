@@ -9,10 +9,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from .. import net
+from .. import config, net
 from ..models import Signal
 from ..rules import Rules
-from .base import Source
+from .base import NoKey, Source
 
 # What an open port means. The number itself is evidence, never the finding: it goes in the
 # signal's evidence, which only -v output and JSON show.
@@ -133,8 +133,16 @@ class Censys(Source):
     key_name, needs_key = "censys", True
     signup = "https://accounts.censys.io/register"
 
+    def key(self) -> str | None:
+        found = config.key("censys") or (config.key("censys_id") and config.key("censys_secret") and "id+secret")
+        if not found:
+            raise NoKey(self.name)
+        return found
+
     def lookup(self, kind: str, value: str, rules: Rules) -> list[Signal]:
-        # TODO: confirm field names against the live Platform API before release.
+        """CENSYS_API_ID and CENSYS_API_SECRET: the Search API v2. CENSYS_API_TOKEN: the Platform API."""
+        if self.key() == "id+secret":
+            return self._v2(value, rules)
         response = net.get(f"https://api.platform.censys.io/v3/global/asset/host/{value}",
                            headers={"Authorization": f"Bearer {self.key()}", "Accept": "application/json"},
                            ok=(200, 404))  # fmt: skip
@@ -150,8 +158,29 @@ class Censys(Source):
             cert = (s.get("cert") or {}).get("fingerprint_sha256")
             title = ((s.get("endpoints") or [{}])[0].get("http") or {}).get("html_title")
             services.append({"port": s.get("port"), "title": title, "cert": cert})
+        return self._signals(host, services, rules, url)
+
+    def _v2(self, value: str, rules: Rules) -> list[Signal]:
+        response = net.get(f"https://search.censys.io/api/v2/hosts/{value}",
+                           auth=(config.key("censys_id"), config.key("censys_secret")),
+                           headers={"Accept": "application/json"}, ok=(200, 404))  # fmt: skip
+        if response.status_code == 404:
+            return []
+        host = response.json().get("result") or {}
+        system = host.get("autonomous_system") or {}
+        if system.get("asn"):
+            self._facts = {"asn": f"AS{system['asn']}", "org": system.get("name", "")}
+        services = []
+        for s in host.get("services", []):
+            http = (s.get("http") or {}).get("response") or {}
+            services.append({"port": s.get("port"), "title": http.get("html_title"),
+                             "cert": s.get("certificate")})  # fmt: skip
+        return self._signals(host, services, rules, f"https://search.censys.io/hosts/{value}")
+
+    def _signals(self, host: dict, services: list[dict], rules: Rules, url: str) -> list[Signal]:
         out = console_signals(services, rules, "censys", url)
-        labels = [str(x.get("value", x)) for x in host.get("labels", []) + host.get("threats", [])]
+        labels = [str(x.get("value", x)) if isinstance(x, dict) else str(x)
+                  for x in host.get("labels", []) + host.get("threats", [])]  # fmt: skip
         hit = [x for x in labels if any(w.lower() in x.lower() for w in rules.console.get("censys_labels", []))]
         if hit:
             out.append(Signal("Censys threat label", "strong", "infrastructure",

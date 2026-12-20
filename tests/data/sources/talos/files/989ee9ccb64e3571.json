@@ -1,0 +1,22 @@
+{
+ "type": "bundle",
+ "id": "bundle--00000000-0000-4000-8000-000000000001",
+ "objects": [
+  {
+   "type": "indicator",
+   "id": "indicator--00000000-0000-4000-8000-000000000002",
+   "name": "ARTEX staging host",
+   "pattern": "[ipv4-addr:value = '192.0.2.233']",
+   "pattern_type": "stix",
+   "valid_from": "2026-12-01T00:00:00Z"
+  },
+  {
+   "type": "indicator",
+   "id": "indicator--00000000-0000-4000-8000-000000000003",
+   "name": "ARTEX payload",
+   "pattern": "[file:hashes.'SHA-256' = 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc']",
+   "pattern_type": "stix",
+   "valid_from": "2026-12-01T00:00:00Z"
+  }
+ ]
+}

@@ -6,7 +6,7 @@ ipv4,198.18.0.5,high,ARTEX console host,Storm-0940,Microsoft,https://example.com
 ipv4,198.18.0.9,high,Old operator VPS,Storm-0940,Microsoft,https://example.com/microsoft,2025-01-01,2025-06-01,artex
 ipv4,198.18.0.7,medium,Seen in password spray,Storm-0940,Microsoft,https://example.com/microsoft,2026-10-21,2099-01-01,artex
 ipv4,198.18.8.0/24,medium,Operator hosting range,Storm-0940,Microsoft,https://example.com/microsoft,2026-10-21,2099-01-01,artex
-domain,dnslog.cn,low,Out-of-band DNS service the agents use for blind checks,,Wiz Research,https://example.com/wiz,2026-10-01,2099-01-01,artex
+domain,oast.example.com,low,Out-of-band DNS service the agents use for blind checks,,Wiz Research,https://example.com/wiz,2026-10-01,2099-01-01,artex
 domain,c2.example.net,high,ARTEX callback domain,,Microsoft,https://example.com/microsoft,2026-10-21,2099-01-01,artex pentagi
 uri_string,/artex/api/v1/,medium,ARTEX console API path,,ThreatDefence,https://example.com/td,2026-11-01,2099-01-01,artex
 http_header,X-Artex-Run,high,Run id header the agents send,,ThreatDefence,https://example.com/td,2026-11-01,2099-01-01,artex

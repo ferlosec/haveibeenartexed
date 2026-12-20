@@ -1,0 +1,16 @@
+{
+ "repo": "PaloAltoNetworks/Unit42-timely-threat-intel",
+ "commit": "c0ffee0000000000000000000000000000000000",
+ "files": [
+  {
+   "path": "2026-10-30-activity-using-ARTEX-agentic-AI.txt",
+   "blob": "b19f1402f",
+   "local": "19f1402fbfffabec.txt"
+  },
+  {
+   "path": "2026-12-15-ARTEX-use-in-CL-CRI-1331-activity.txt",
+   "blob": "b87edf09b",
+   "local": "87edf09bb2d1f704.txt"
+  }
+ ]
+}

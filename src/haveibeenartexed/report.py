@@ -10,15 +10,18 @@ import csv
 import io
 import json
 import uuid
+from collections import Counter
 from dataclasses import asdict, is_dataclass
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from . import __version__, feed
+from . import __version__, quality, registry
+from .indicators import Index
 from .inside import ServerReport
 from .logs import Event, LogReport
 from .models import Finding
+from .sources import ALL
 from .web import page, style
 
 Result = Finding | LogReport | ServerReport
@@ -30,17 +33,40 @@ def _kind(item: Result) -> str:
     return {Finding: "indicator", LogReport: "log", ServerReport: "server"}[type(item)]
 
 
+def summary(f: Finding) -> dict[str, Any]:
+    """The fields a script wants first: verdict, type, reporters, confidence and sources."""
+    hits = [s for s in f.signals if s.evidence.get("indicator") and s.family == "intel"]
+    order = {"strong": 0, "medium": 1, "weak": 2, "context": 3, "benign": 4}
+    hits.sort(key=lambda s: order[s.weight])
+    top = hits[0].evidence if hits else {}
+    reporters = list(dict.fromkeys(r for s in hits for r in s.evidence.get("reporters") or []))
+    sources = list(dict.fromkeys(x for s in hits for x in s.evidence.get("feeds") or []))
+    titles = {src.name: src.title for src in ALL}
+    sources += [titles.get(a.source, a.source) for a in f.asked if a.outcome == "hit" and a.source != "indicators"]
+    shared = next((s.evidence for s in f.signals if s.name == "shared service"), {})
+    return {
+        "value": f.target.value, "type": f.target.kind, "verdict": f.verdict,
+        "confidence": top.get("confidence"), "reporters": reporters, "sources": list(dict.fromkeys(sources)),
+        "first_seen": top.get("first_seen") or None, "report": top.get("source_url") or None,
+        "used_for": top.get("context") or None, "shared_service": shared.get("shared"), "score": f.confidence,
+    }  # fmt: skip
+
+
 def to_json(items: list[Result], rules_updated: str) -> str:
     def plain(item: Result) -> dict[str, Any]:
         data = asdict(item) if is_dataclass(item) else dict(item)
-        data["type"] = _kind(item)
+        data["result"] = _kind(item)
+        if isinstance(item, Finding):
+            data["score"] = data.pop("confidence")
+            data = {**summary(item), "detail": data}
         return data
 
     return json.dumps({
         "tool": "haveibeenartexed", "version": __version__,
-        "generated": datetime.now(UTC).isoformat(timespec="seconds"),
+        "generated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "rules_updated": rules_updated,
-        "indicator_feeds": [f"{spec.name}: {spec.homepage} (MIT licence)" for spec in feed.SPECS],
+        "sources": [{"id": s.id, "name": s.name, "url": s.site, "licence": s.licence} for s in registry.load()
+                    if s.indicators],
         "results": [plain(i) for i in items],
     }, indent=2, ensure_ascii=False)  # fmt: skip
 
@@ -94,7 +120,7 @@ def _quote(value: str) -> str:
 
 def to_stix(items: list[Result]) -> str:
     """A STIX 2.1 bundle of what is worth blocking or hunting: ARTEX addresses, web shells, user agents."""
-    now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
     objects: dict[str, dict[str, Any]] = {}
     findings: list[Finding] = []
     shells: list[str] = []
@@ -108,9 +134,8 @@ def to_stix(items: list[Result]) -> str:
     for f in findings:
         if f.verdict not in ("artex operator", "likely artex"):
             continue
-        if f.target.kind == "ip":
-            family = "ipv6-addr" if ":" in f.target.value else "ipv4-addr"
-            pattern = f"[{family}:value = '{_quote(f.target.value)}']"
+        if f.target.kind in ("ip", "domain", "url", "hash"):
+            pattern = stix_pattern(f.target.kind, f.target.value)
         elif f.target.kind == "user_agent":
             header = "network-traffic:extensions.'http-request-ext'.request_header.'User-Agent'"
             pattern = f"[{header} = '{_quote(f.target.value)}']"
@@ -123,6 +148,74 @@ def to_stix(items: list[Result]) -> str:
         objects[pattern] = _indicator(pattern, f"webshell {name}", f"webshell answered at {stem}", ["compromised"], now)
     bundle = {"type": "bundle", "id": f"bundle--{uuid.uuid4()}", "objects": list(objects.values())}
     return json.dumps(bundle, indent=2, ensure_ascii=False)
+
+
+def stix_pattern(kind: str, value: str) -> str:
+    if kind in ("ip", "ipv4", "ipv6"):
+        family = "ipv6-addr" if ":" in value else "ipv4-addr"
+        return f"[{family}:value = '{_quote(value)}']"
+    if kind == "domain":
+        return f"[domain-name:value = '{_quote(value)}']"
+    if kind == "url":
+        return f"[url:value = '{_quote(value)}']"
+    if kind == "user_agent":
+        return f"[network-traffic:extensions.'http-request-ext'.request_header.'User-Agent' = '{_quote(value)}']"
+    algorithm = {"md5": "MD5", "sha1": "SHA-1", "sha256": "SHA-256"}[quality.hash_type(value) or "sha256"]
+    return f"[file:hashes.'{algorithm}' = '{_quote(value)}']"
+
+
+DUMP_COLUMNS = ["type", "value", "confidence", "reporters", "reports", "sources", "first_seen", "used_for", "report",
+                "shared_service"]  # fmt: skip
+
+
+def _family(kind: str) -> str:
+    return {"ipv4": "ip", "ipv6": "ip"}.get(kind, kind)
+
+
+def dump_iocs(index: Index, path: str, *, include_context: bool = False) -> tuple[Path, Counter]:
+    """The merged ARTEX indicator set for a SIEM: CSV, or a STIX 2.1 bundle for a .stix.json name.
+    Shared services are left out unless include_context."""
+    items = index.artex(include_context=include_context)
+    tally: Counter = Counter(_family(i.type) for i in items)
+    out = Path(path).expanduser()
+    if out.name.lower().endswith((".stix.json", ".stix")):
+        now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+        objects = []
+        for i in items:
+            value = f"*.{i.value}" if i.wildcard else i.value
+            if i.type == "user_agent" and i.pattern:
+                continue
+            pattern = stix_pattern(_family(i.type), value) if not i.wildcard else \
+                f"[domain-name:value LIKE '%.{_quote(i.value)}']"  # fmt: skip
+            obj = _indicator(pattern, f"ARTEX {_family(i.type)}: {value}", i.context or "ARTEX indicator",
+                             ["malicious-activity"] if not i.service else ["benign"], now)  # fmt: skip
+            obj["confidence"] = {"high": 85, "medium": 50, "low": 15}.get(i.confidence, 15)
+            obj["x_haveibeenartexed_reporters"] = list(i.reporters)
+            obj["x_haveibeenartexed_sources"] = i.feed_names
+            if i.report_url:
+                obj["external_references"] = [{"source_name": ", ".join(i.reporters) or "report", "url": i.report_url}]
+            objects.append(obj)
+        text = json.dumps({"type": "bundle", "id": f"bundle--{uuid.uuid4()}", "objects": objects}, indent=2,
+                          ensure_ascii=False)  # fmt: skip
+    else:
+        buffer = io.StringIO()
+        writer = csv.DictWriter(buffer, fieldnames=DUMP_COLUMNS, lineterminator="\n")
+        writer.writeheader()
+        for i in items:
+            shared = index.shared(i.value) if i.type == "domain" and include_context else None
+            used = i.context
+            writer.writerow({
+                "type": _family(i.type), "value": f"*.{i.value}" if i.wildcard else i.value,
+                "confidence": i.confidence, "reporters": "; ".join(i.reporters), "reports": i.reports,
+                "sources": "; ".join(i.feed_names), "first_seen": i.first_seen,
+                "used_for": "'" + used if used[:1] in "=+-@" else used, "report": i.report_url,
+                "shared_service": shared.text if shared and (i.service or i.value == quality.registered(i.value))
+                else "",
+            })  # fmt: skip
+        text = buffer.getvalue()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(text, encoding="utf-8", newline="")
+    return out.resolve(), tally
 
 
 def write(path: str, items: list[Result], rules_updated: str) -> Path:
@@ -138,4 +231,4 @@ def write(path: str, items: list[Result], rules_updated: str) -> Path:
         text = to_json(items, rules_updated)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(text, encoding="utf-8", newline="")
-    return out
+    return out.resolve()

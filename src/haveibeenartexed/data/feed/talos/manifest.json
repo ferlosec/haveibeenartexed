@@ -1,0 +1,16 @@
+{
+ "repo": "Cisco-Talos/IOCs",
+ "commit": "2d8f2e0b47c399c882ef6a94cd38154deba607e3",
+ "files": [
+  {
+   "path": "2026/11/artex-and-beyond.json",
+   "blob": "15438a6a33d8ef0d735a8c0436d94365404917bc",
+   "local": "33d7400fa400fdfb.json"
+  },
+  {
+   "path": "2026/11/artex-and-beyond.txt",
+   "blob": "3c2008cfb189310aaac2b3dad281c04c2725baab",
+   "local": "718d9628c2b57da5.txt"
+  }
+ ]
+}

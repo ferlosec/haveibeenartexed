@@ -1,7 +1,16 @@
-"""The indicator index: the upstream feeds and local rules, looked up without touching the network.
+"""The indicator index, looked up without touching the network.
 
-IPs: exact matches and listed ranges from every feed, the operator ranges in the local rules, and
-the console lists (ThreatDefence exposure list, CipherCortex host rows, your own Shodan search).
+IPs: exact matches and listed ranges from every source, the operator ranges in the local rules, the
+console lists (ThreatDefence exposure list, CipherCortex host rows, your own Shodan search) and,
+as context, the Tor exit list.
+
+Domains: the domain itself as a source row; a source's *.parent wildcard; shared services (a source
+says so, or Tranco ranks the registered domain) as context only; an IP inside the name
+(a.b.c.d.<service>) is checked by the engine as an IP too.
+
+URLs: the normalised URL itself, and the host it points at. A listed URL never flags its parent domain.
+
+Hashes: MD5, SHA-1 and SHA-256, exact.
 
 A console host seen within 30 days and not flagged as a honeypot makes an IP an ARTEX operator.
 An older sighting is weak, because hosting addresses get reassigned. A honeypot is context only.
@@ -9,12 +18,15 @@ An older sighting is weak, because hosting addresses get reassigned. A honeypot 
 
 from __future__ import annotations
 
-from ..indicators import CONSOLE_DAYS
+from .. import quality
+from ..indicators import CONSOLE_DAYS, Index, Indicator
 from ..models import Signal
 from ..rules import Rules
 from .base import Source
 
 RANGE_WEIGHT = {"strong": "strong", "medium": "medium", "context": "context"}
+KINDS = {"ipv4": "address", "ipv6": "address", "domain": "domain", "url": "URL", "md5": "file hash",
+         "sha1": "file hash", "sha256": "file hash"}  # fmt: skip
 
 
 def console_signal(row: dict[str, str], index) -> Signal:  # noqa: ANN001
@@ -23,7 +35,7 @@ def console_signal(row: dict[str, str], index) -> Signal:  # noqa: ANN001
     what = "ARTEX traffic proxy" if proxy else "ARTEX management console"
     seen = (row.get("last_seen") or "")[:10] or "an unknown date"
     matched = row.get("matched_on") or ("X-Artex-Proxy header" if proxy else "")
-    credit = f"{row.get('source') or 'Shodan'} via {row.get('list') or row.get('feed')}"
+    credit = f"{(row.get('source') or 'Shodan').replace('|', ', ')} via {row.get('list') or row.get('feed')}"
     evidence = {"port": row.get("port"), "last_seen": row.get("last_seen"), "matched_on": matched,
                 "asn": row.get("asn"), "country": row.get("country"), "list": "console",
                 "source": credit}  # fmt: skip
@@ -41,30 +53,132 @@ def console_signal(row: dict[str, str], index) -> Signal:  # noqa: ANN001
                   short=f"console seen {seen}; hosting IPs get reassigned", evidence=evidence)  # fmt: skip
 
 
+def listed(ind: Indicator, index: Index, short: str | None = None, **extra: object) -> Signal:
+    what = KINDS.get(ind.type, ind.type)
+    if ind.type in ("ipv4", "ipv6") and "/" in ind.value:
+        short = short or f"inside listed ARTEX range {ind.value}"
+    return ind.signal(f"listed ARTEX {what}", "intel", short or f"listed ARTEX {what}", index.today, **extra)
+
+
+def shared_signal(shared, index: Index, value: str) -> Signal:  # noqa: ANN001
+    evidence = {"shared": shared.text, "rule": shared.rule, "service_domain": shared.domain}
+    if shared.rank:
+        evidence["tranco_rank"] = shared.rank
+    if shared.by:
+        evidence["classified_by"] = list(shared.by)
+    detail = (f"{shared.text}. A shared service is never an ARTEX signal alone: it supports another signal in "
+              "log triage or the server check")  # fmt: skip
+    return Signal("shared service", "context", "intel", detail, "shared services", short=shared.text,
+                  evidence=evidence)  # fmt: skip
+
+
+def ip_signals(value: str, rules: Rules) -> list[Signal]:
+    index = rules.index
+    out = []
+    ind = index.ip(value)
+    if ind:
+        out.append(listed(ind, index))
+    for e in rules.ip(value):
+        if "cidr" in e:
+            dated = f"{e['source']}, added {e['added']}" + ("" if e.get("verified", True) else ", unverified")
+            out.append(Signal("in a reported operator range", RANGE_WEIGHT.get(e.get("weight"), "context"),
+                              "network", f"{e['meaning']} ({dated})", "local rules", short=e["meaning"],
+                              evidence={"range": e["cidr"]}))  # fmt: skip
+    row = index.console(value)
+    if row:
+        out.append(console_signal(row, index))
+    return out
+
+
+def domain_signals(host: str, rules: Rules) -> list[Signal]:
+    """Rules 2, 3 and 4 for one name. The embedded-IP check is the engine's (it may go online)."""
+    index = rules.index
+    host = host.lower().removeprefix("*.")
+    exact = index.get("domain", host)
+    if exact and not exact.service:
+        shared = index.shared(host) if host == quality.registered(host) else None
+        if shared and shared.rule == "tranco":
+            return [shared_signal(shared, index, host), _as_context(exact, index)]
+        return [listed(exact, index)]
+    if exact and exact.service:
+        return [shared_signal(index.shared(host) or _source_shared(exact), index, host), _as_context(exact, index)]
+    out: list[Signal] = []
+    wild = index.wildcard(host)
+    if wild and not wild.service:
+        out.append(listed(wild, index, f"matches listed wildcard *.{wild.value}"))
+        return out
+    shared = index.shared(host)
+    if shared:
+        out.append(shared_signal(shared, index, host))
+    parent = index.listed_parent(host)
+    if parent and not shared:
+        out.append(Signal("under a listed ARTEX domain", "context", "intel",
+                          f"{parent.value} is a listed ARTEX domain ({parent.credit}); this name is not listed itself",
+                          parent.credit, parent.report_url or None, f"under listed ARTEX domain {parent.value}",
+                          evidence={"parent": parent.value, "confidence": parent.confidence}))  # fmt: skip
+    return out
+
+
+def _source_shared(ind: Indicator):  # noqa: ANN202
+    from ..indicators import Shared
+
+    return Shared("source", f"service ARTEX agents are reported to use (legitimate per {ind.service[0]})", ind.value,
+                  by=ind.service)  # fmt: skip
+
+
+def _as_context(ind: Indicator, index: Index) -> Signal:
+    """The listing itself, shown for the record, as context: the domain is a shared service."""
+    signal = ind.signal("listed shared service", "intel", "listed as a service ARTEX agents use", index.today)
+    signal.weight = "context"
+    return signal
+
+
+def url_signals(value: str, rules: Rules) -> list[Signal]:
+    index = rules.index
+    normal = quality.url(value) or value
+    out = []
+    ind = index.get("url", normal)
+    if ind:
+        out.append(listed(ind, index))
+    host = quality.url_host(normal)
+    if quality.ip(host):
+        for s in ip_signals(host, rules):
+            s.short = f"host {host}: {s.short}"
+            out.append(s)
+    elif host:
+        for s in domain_signals(host, rules):
+            if s.name == "listed shared service":  # the shared-service line already says it
+                continue
+            s.short = f"host {host}: {s.short}"
+            out.append(s)
+    return out
+
+
+def hash_signals(value: str, rules: Rules) -> list[Signal]:
+    index = rules.index
+    ind = index.hash(value)
+    if not ind:
+        return []
+    signal = listed(ind, index)
+    if ind.legit:
+        signal.short += " (a legitimate binary: clean copies match too)"
+    return [signal]
+
+
 class RulesSource(Source):
-    name, title = "indicators", "ARTEX indicators (feeds + local)"
-    kinds = ("ip",)
+    name, title = "indicators", "ARTEX indicators (sources + local rules)"
+    kinds = ("ip", "domain", "url", "hash")
     online = False
 
     def lookup(self, kind: str, value: str, rules: Rules) -> list[Signal]:
         if value.lower() in rules.index.suppressed:
             return []
-        return self._ip(value, rules)
-
-    def _ip(self, value: str, rules: Rules) -> list[Signal]:
-        index = rules.index
-        out = []
-        ind = index.ip(value)
-        if ind:
-            short = "listed ARTEX address" if "/" not in ind.value else f"inside listed ARTEX range {ind.value}"
-            out.append(ind.signal("IP in the indicator list", "intel", short, index.today))
-        for e in rules.ip(value):
-            if "cidr" in e:
-                dated = f"{e['source']}, added {e['added']}" + ("" if e.get("verified", True) else ", unverified")
-                out.append(Signal("in a reported operator range", RANGE_WEIGHT.get(e.get("weight"), "context"),
-                                  "network", f"{e['meaning']} ({dated})", "local rules", short=e["meaning"],
-                                  evidence={"range": e["cidr"]}))  # fmt: skip
-        row = index.console(value)
-        if row:
-            out.append(console_signal(row, index))
-        return out
+        if kind == "ip":
+            return ip_signals(value, rules)
+        if kind == "domain":
+            return domain_signals(value, rules)
+        if kind == "url":
+            return url_signals(value, rules)
+        if kind == "hash":
+            return hash_signals(value, rules)
+        return []

@@ -1,0 +1,16 @@
+{
+ "repo": "Cisco-Talos/IOCs",
+ "commit": "c0ffee0000000000000000000000000000000000",
+ "files": [
+  {
+   "path": "2026/12/artex-infrastructure.txt",
+   "blob": "b111b65ae",
+   "local": "111b65ae95bc99bf.txt"
+  },
+  {
+   "path": "2026/12/artex-infrastructure.json",
+   "blob": "b989ee9cc",
+   "local": "989ee9ccb64e3571.json"
+  }
+ ]
+}

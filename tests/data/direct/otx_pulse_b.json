@@ -1,5 +1,0 @@
-{"next": null, "results": [
- {"indicator": "192.0.2.203", "type": "IPv4", "created": "2026-12-10T10:00:00"},
- {"indicator": "9b8a7f6e5d4c3b2a19087f6e5d4c3b2a19087f6e5d4c3b2a19087f6e5d4c3b2a", "type": "FileHash-SHA256",
-  "created": "2026-12-10T10:00:00"}
-]}

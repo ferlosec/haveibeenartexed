@@ -1,0 +1,32 @@
+IOC,Description
+38.244.50.120,IP Address
+144.172.64.60,IP Address
+144.172.64.99,IP Address
+144.172.64.128,IP Address
+187.15.88.186,IP Address
+187.15.90.217,IP Address
+187.15.89.186,IP Address
+101.53.80.20,IP Address
+205.214.59.31,IP Address
+124.155.252.63,IP Address
+154.201.79.246,IP Address
+23.248.249.90,IP Address
+23.158.220.98,IP Address
+103.248.148.84,IP Address
+203.160.133.172,IP Address
+209.209.85.38,IP Address
+199.19.95.66,IP Address
+199.19.95.67,IP Address
+199.19.95.68,IP Address
+91.92.240.238,IP Address
+85.11.168.45,IP Address
+178.16.54.129,IP Address
+31.77.229.35,IP Address
+85.11.167.52,IP Address
+xcai.pro,Domain
+api.anthropic.com,Outbound API calls
+api.deepseek.com,Outbound API calls
+open.bigmodel.cn,Outbound API calls
+api.x.ai,Outbound API calls
+,
+The artifacts contained in this spreadsheet should not be considered standalone indicators of ARTEX activity. Several entries represent artifacts that may be useful when correlated with other findings. Individual artifacts may be observed in legitimate environments. Organizations should evaluate multiple indicators in context.,

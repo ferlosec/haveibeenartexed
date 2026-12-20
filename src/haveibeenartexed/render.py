@@ -17,8 +17,8 @@ from rich.console import Console
 from rich.table import Table
 from rich.text import Text
 
-from .art import NAME
-from .feed import SPECS
+from . import feed as feeds
+from . import quality, registry
 from .inside import ServerReport
 from .logs import LogReport
 from .models import Finding
@@ -27,14 +27,14 @@ from .ranges import RangeReport
 from .report import DEFAULT_NAMES
 from .rules import Rules
 from .score import RANK, WORD, counts
-from .sources import ALL
-from .sources.base import NoKey
 from .sources.scanners import port_label
 
-KIND = {"ip": "IP", "user_agent": "UA", "log": "Log"}
+KIND = {"ip": "IP", "user_agent": "UA", "log": "Log", "domain": "Domain", "url": "URL", "hash": "Hash"}
+LISTED = {"ipv4": "address", "ipv6": "address", "domain": "domain", "url": "URL", "md5": "file hash",
+          "sha1": "file hash", "sha256": "file hash", "user_agent": "user agent"}  # fmt: skip
 ORDER = ("strong", "medium", "weak", "context", "benign")
 TIMELINE_ROWS = 25
-LABEL = 9  # width of the row labels
+LABEL = 11  # width of the row labels
 
 
 def clean(value: Any, limit: int = 400) -> str:
@@ -59,16 +59,56 @@ def _head(console: Console, verdict: str, note: str) -> None:
 
 
 def _hit(evidence: dict) -> str:
-    """value · confidence · context, then source · URL: printed under every indicator hit."""
-    head = f"{evidence['indicator']} · {evidence['confidence']} confidence"
-    lines = [head + (f" · {evidence['context']}" if evidence.get("context") else "")]
-    lines.append(" · ".join(x for x in (evidence.get("source"), evidence.get("source_url")) if x))
-    if evidence.get("historical"):
-        lines.append(evidence["historical"])
+    """Under every indicator hit: the value and its confidence, who reported it, what it was used for,
+    when it was first seen and the report."""
+    lines = [f"{evidence['indicator']} · {evidence['confidence']} confidence"]
+    lines.append(f"Reported by  {reporters_line(evidence)}")
+    if evidence.get("context"):
+        lines.append(f"Used for     {evidence['context']}")
+    if evidence.get("first_seen"):
+        lines.append(f"First seen   {evidence['first_seen']}")
+    if evidence.get("source_url"):
+        lines.append(f"Report       {evidence['source_url']}")
+    for key in ("legit", "raised", "historical"):
+        if evidence.get(key):
+            lines.append(evidence[key])
     return "\n".join(clean(x, 600) for x in lines if x)
 
 
-SHOWN = {"indicator", "type", "confidence", "context", "source", "source_url", "historical", "caveat"}
+def reporters_line(evidence: dict) -> str:
+    """'CrowdStrike, Darktrace   (3 reports, 2 feeds)'."""
+    who = ", ".join(evidence.get("reporters") or []) or evidence.get("source", "") or "unknown"
+    names = list(evidence.get("feeds") or [])
+    reporters = evidence.get("reporters") or []
+    via = [n for n in names if not any(quality.same_reporter(n, r) for r in reporters)]  # not "FBI via FBI"
+    if via:
+        who += " via " + ", ".join(via[:3]) + (f" and {len(via) - 3} more" if len(via) > 3 else "")
+    reports = evidence.get("reports")
+    if not reports or reports < 2:
+        return who
+    return f"{who}   ({reports} reports, {len(names)} feed{'s' if len(names) != 1 else ''})"
+
+
+SHOWN = {
+    "indicator",
+    "type",
+    "confidence",
+    "context",
+    "contexts",
+    "source",
+    "source_url",
+    "historical",
+    "caveat",
+    "reporters",
+    "reports",
+    "feeds",
+    "first_seen",
+    "reported",
+    "legit",
+    "raised",
+    "shared",
+    "classified_by",
+}
 
 
 def _head_source(source: str) -> str:
@@ -115,38 +155,56 @@ def caveats(signals: list) -> list[str]:
 # ---------------------------------------------------------------- an IP or a user agent
 
 
-def _headline(f: Finding) -> tuple[str, str]:
+def _primary(f: Finding):  # noqa: ANN202
+    """The indicator hit the verdict rests on: the strongest listed hit for the value itself."""
+    hits = [s for s in f.signals if s.evidence.get("indicator") and s.evidence.get("confidence")
+            and not s.short.startswith(("host ", "embedded IP", "under listed"))]  # fmt: skip
+    order = {"strong": 0, "medium": 1, "weak": 2, "context": 3, "benign": 4}
+    return min(hits, key=lambda s: order[s.weight], default=None)
+
+
+def _shared(f: Finding):  # noqa: ANN202
+    return next((s for s in f.signals if s.name == "shared service"), None)
+
+
+def _headline(f: Finding) -> tuple[str, str, str]:
+    """(note after the band, bold title, what follows it)."""
+    strongish = [s for s in f.signals if s.weight in RANK]
+    count = counts(strongish)
+    hit = _primary(f)
+    listed = f"Listed ARTEX {LISTED.get(hit.evidence.get('type', ''), 'indicator')}" if hit else ""
     scanner = any(s.name == "mass scanner" for s in f.signals)
     if f.verdict == "artex operator":
-        return "ARTEX console", "agentic offensive framework" + ("" if scanner else ", not a mass scanner")
+        return (f"{WORD[f.verdict]} | {count}", "ARTEX console",
+                "agentic offensive framework" + ("" if scanner else ", not a mass scanner"))  # fmt: skip
     if f.verdict == "likely artex":
+        if hit and hit.weight == "strong":
+            return f"listed ARTEX indicator | {count}", listed, f"{hit.evidence['confidence']} confidence"
         if f.target.kind == "user_agent":
-            return "ARTEX client", "framework user agent plus a second signal"
-        listed = _listed(f)
-        if listed:
-            return "Listed ARTEX indicator", listed
-        return "ARTEX traffic", "framework or agent behaviour, plus a second signal"
+            return f"{WORD[f.verdict]} | {count}", "ARTEX client", "framework user agent plus a second signal"
+        return f"{WORD[f.verdict]} | {count}", "ARTEX traffic", "independent signals agree"
     if f.verdict == "possible artex":
+        if hit and hit.weight == "medium":
+            return (f"listed ARTEX indicator, medium confidence | {count}", listed,
+                    "medium confidence: a lead, not enough to act on alone")  # fmt: skip
         if any(s.weight == "medium" for s in f.signals):
-            return "ARTEX lead", "one medium signal: needs a second signal to count"
-        return "Weak lead", "weak signals only, not enough to act on alone"
-    return "Nothing found", "no source links it to ARTEX"
-
-
-def _listed(f: Finding) -> str:
-    """'high confidence, reporter via ThreatFox' when the verdict rests on one indicator-list hit."""
-    strongest = [s for s in f.signals if s.weight == "strong"] or [s for s in f.signals if s.weight == "medium"]
-    hits = [s for s in strongest if s.family == "intel" and s.evidence.get("confidence")]
-    if not hits or len({s.family for s in strongest}) > 1:
-        return ""
-    hit = hits[0]
-    return f"{hit.evidence['confidence']} confidence, {clean(hit.evidence.get('source') or hit.source, 120)}"
+            return f"{WORD[f.verdict]} | {count}", "ARTEX lead", "one medium signal: needs a second signal to count"
+        return f"{WORD[f.verdict]} | {count}", "Weak lead", "weak signals only, not enough to act on alone"
+    shared = _shared(f)
+    if shared:
+        return clean(shared.short), "Shared service", "no ARTEX signal on its own"
+    if hit:
+        return (f"listed at low confidence: context only | {count}", listed,
+                f"{hit.evidence['confidence']} confidence, context only")  # fmt: skip
+    context = [s for s in f.signals if s.weight == "context"]
+    if context:
+        return clean(context[0].short), "Nothing found", "context only, nothing links it to ARTEX"
+    return f"{WORD[f.verdict]} | {count}", "Nothing found", "no source links it to ARTEX"
 
 
 def finding(console: Console, f: Finding, *, verbose: bool = False) -> None:
-    strongish = [s for s in f.signals if s.weight in RANK]
-    _head(console, f.verdict, f"{WORD[f.verdict]} | {counts(strongish)}")
-    title, what = _headline(f)
+    note, title, what = _headline(f)
+    _head(console, f.verdict, note)
     console.print(Text.assemble(" ", (title, "bold"), "  ", what))
     console.print()
     rows = _rows()
@@ -158,16 +216,36 @@ def finding(console: Console, f: Finding, *, verbose: bool = False) -> None:
     rows.add_row(KIND.get(f.target.kind, f.target.kind), Text(" | ".join(about)))
     if f.target.note:
         rows.add_row("", Text(clean(f.target.note), style=SOFT))
+    hit = _primary(f)
+    if hit:
+        e = hit.evidence
+        if e.get("indicator") and e["indicator"].lower() != f.target.value.lower():
+            rows.add_row("Listed as", Text(clean(e["indicator"])))
+        rows.add_row("Reported by", Text(clean(reporters_line(e), 300)))
+        for n, context in enumerate((e.get("contexts") or [e.get("context")])[:2]):
+            if context:
+                rows.add_row("Used for" if n == 0 else "", Text(clean(context, 300)))
+        if e.get("first_seen"):
+            rows.add_row("First seen", Text(clean(e["first_seen"])))
+        if e.get("source_url"):
+            rows.add_row("Report", Text(clean(e["source_url"], 300), style=SOFT))
+        for key in ("legit", "raised", "historical"):
+            if e.get(key):
+                rows.add_row("", Text(clean(e[key], 300), style=WEIGHT["medium"] if key == "legit" else SOFT))
+    shared = _shared(f)
+    if shared and f.verdict != "no artex signal":  # otherwise the headline already says it
+        rows.add_row("Context", Text(clean(shared.short, 300)))
     if facts.get("first_seen") or facts.get("last_seen"):
         first, last = facts.get("first_seen", facts.get("last_seen")), facts.get("last_seen", facts.get("first_seen"))
         rows.add_row("Seen", Text(f"{first} to {last}" if first != last else str(first)))
     for caveat in caveats(f.signals):
         rows.add_row("Caveat", Text(clean(caveat), style=WEIGHT["medium"]))
     console.print(rows)
-    if f.signals:
+    others = [s for s in f.signals if s is not hit and s is not shared] if not verbose else f.signals
+    if others:
         console.print()
         rows = _rows()
-        rows.add_row("Signals", _signals(f.signals, verbose=verbose))
+        rows.add_row("Signals", _signals(others, verbose=verbose))
         console.print(rows)
     missing = [a.source for a in f.asked if a.outcome == "skipped"]
     failed = [f"{a.source} ({a.note})" for a in f.asked if a.outcome == "error"]
@@ -181,9 +259,6 @@ def finding(console: Console, f: Finding, *, verbose: bool = False) -> None:
             rows.add_row("", Text("failed: " + ", ".join(failed), style=SOFT))
         console.print(rows)
     console.print()
-    if f.target.kind == "ip":
-        console.print(Text(f" Passive lookups only. {NAME} never connects to the {KIND[f.target.kind]}.", style=SOFT))
-        console.print()
 
 
 # ---------------------------------------------------------------- a log
@@ -283,7 +358,7 @@ def server_report(console: Console, r: ServerReport, *, verbose: bool = False) -
     _head(console, r.verdict, r.reason)
     console.print()
     rows = _rows()
-    rows.add_row("Checked", Text(clean(r.root) + "  (read-only)"))
+    rows.add_row("Checked", Text(clean(r.root)))
     if r.files:
         found = Table.grid(padding=(0, 2))
         found.add_column()
@@ -295,6 +370,8 @@ def server_report(console: Console, r: ServerReport, *, verbose: bool = False) -
         rows.add_row("Found", found)
     if r.lineage:
         rows.add_row("Lineage", Text("\n".join(clean(x) for x in r.lineage)))
+    if r.contacts:
+        rows.add_row("Contacts", _signals(r.contacts, verbose=verbose))
     if r.listening:
         label = "\n".join(dict.fromkeys(port_label(int(a.rsplit(":", 1)[-1])) for a in r.listening))
         rows.add_row("Listening", Text(label + (f"\n{', '.join(r.listening)}" if verbose else ""),
@@ -324,8 +401,6 @@ def range_report(console: Console, r: RangeReport) -> None:
         rows.add_row("", Text(clean(note), style=SOFT))
     console.print(rows)
     console.print()
-    console.print(Text(f" Passive lookups only. {NAME} reads what scanners recorded and probes nothing.", style=SOFT))
-    console.print()
 
 
 # ---------------------------------------------------------------- guide, help and sources
@@ -338,21 +413,28 @@ GUIDE_SERVER = (
     ("not artexed", "no ARTEX signals in what was checked"),
 )
 GUIDE_INDICATOR = (
-    ("artex operator", "ARTEX console fingerprint confirmed: title, cert or Sub2API"),
-    ("likely artex", "framework user agent or agent timing, plus a second signal"),
-    ("possible artex", "one weak signal only, such as an ARTEX management console port open"),
-    ("no artex signal", "nothing links it to ARTEX"),
+    ("artex operator", "an ARTEX console seen on the IP in the last 30 days, or a console fingerprint"),
+    ("likely artex", "a high-confidence ARTEX indicator, or independent signals that agree"),
+    (
+        "possible artex",
+        "a medium-confidence indicator, or one weak signal only, such as an ARTEX management console port open",
+    ),
+    ("no artex signal", "nothing ties it to ARTEX; shared services and low-confidence rows are context"),
 )
 BAND_WIDTH = 18
 
 
 def update_result(console: Console, result, *, shodan=None) -> bool:  # noqa: ANN001
-    """One line per feed, then warnings, then the rules line. True when every feed was reached."""
-    for line in result.message.splitlines():
-        good = "could not reach" not in line and ": kept " not in line and "failed" not in line
-        console.print(Text.assemble(("[+] " if good else "[!] ", OK if good else WEIGHT["medium"]), clean(line)))
+    """One line per source, then warnings. True when at least one source was reached."""
+    for line in result.lines:
+        console.print(Text.assemble(("[+] " if line.ok else "[!] ", OK if line.ok else WEIGHT["medium"]),
+                                    clean(line.text)))  # fmt: skip
     for warning in result.warnings:
         console.print(Text(f"    {clean(warning)}", style=WEIGHT["medium"]))
+    skipped = [s for s in feeds.sources() if not s.ready]
+    if skipped:
+        console.print(Text("    skipped, no key: " + ", ".join(f"{s.name} ({s.key_label})" for s in skipped),
+                           style=SOFT))  # fmt: skip
     if shodan is not None:
         good = shodan.ran > 0
         console.print(Text.assemble(("[+] " if good else "[!] ", OK if good else WEIGHT["medium"]),
@@ -363,14 +445,14 @@ def update_result(console: Console, result, *, shodan=None) -> bool:  # noqa: AN
 
 
 def rules_line(rules: Rules) -> Text:
-    """The dim line under the banner."""
+    """The dim line under the banner: totals by type and the number of sources, from the index."""
     return Text(f"  rules: {rules.index.describe()}", style=SOFT)
 
 
 def guide(console: Console) -> None:
     for title, rows in (
         ("Your server, logs or IP ranges", GUIDE_SERVER),
-        ("An IP address or user agent", GUIDE_INDICATOR),
+        ("An IP, domain, URL, hash or user agent", GUIDE_INDICATOR),
     ):
         console.print(Text(f" {title}", style="bold"))
         console.print()
@@ -378,26 +460,27 @@ def guide(console: Console) -> None:
             label = Text(f" {verdict.upper():<{BAND_WIDTH}}", style=BAND[verdict])
             console.print(Text.assemble("  ", label, "  ", meaning))
         console.print()
-    console.print(Text(" Every verdict lists its evidence and the source behind it.", style=SOFT))
-    console.print()
 
 
 HELP = (
-    ("1", "an IP address: passive lookups in up to nine sources, scored into one verdict"),
-    ("2", "a user agent string: framework names, also disguised ones, scanners and agent libraries"),
+    ("1", "an IP, domain, URL or file hash (MD5, SHA-1, SHA-256), defanged or not: every ARTEX source, one verdict"),
+    ("2", "a user agent string: feed matches, framework names (also disguised), scanners and agent libraries"),
     ("3", "a web server log: paste a file or folder path (no -f), then an address to follow or Enter for all"),
-    ("4", "this server, read-only: webshells, payloads, ransomware, w3wp.exe shells, console port, logs"),
+    ("4", "this server, read-only: webshells, payload hashes, w3wp.exe shells, connections, console port, logs"),
     ("5", "your public ranges: is any of your addresses running an ARTEX console?"),
-    ("6", "which sources are ready, and where API keys go"),
-    ("7", "update the indicator feeds now (they also update themselves daily)"),
+    ("6", "every source: status, last update, rows by type, and the key it needs"),
+    ("7", "update the sources now (they also refresh themselves on their own schedule)"),
     ("d", "triage the bundled sample IIS log, which holds an ARTEX intrusion"),
     ("e", "after a check: save report.html, timeline.csv and iocs.stix.json"),
     ("v", "what each verdict means"),
-    ("", "Or type an IP, a user agent, a log path or paste log lines straight at the prompt."),
+    ("", "Or type an indicator, a user agent, a log path or paste log lines straight at the prompt."),
 )
 COMMANDS = (
     ("haveibeenartexed --demo", "triage the bundled sample log"),
-    ("haveibeenartexed 203.0.113.42", "check an IP address"),
+    ("haveibeenartexed 203.0.113.42", "check an IP"),
+    ("haveibeenartexed staging.example[.]com", "check a domain (defanged is fine)"),
+    ("haveibeenartexed hxxps://example[.]com/a.php", "check a URL"),
+    ("haveibeenartexed <md5|sha1|sha256>", "check a file hash"),
     ('haveibeenartexed --ua "norma/0.4"', "check a user agent (quote it)"),
     ("haveibeenartexed -f u_ex261210.log", "triage one log file"),
     (r"haveibeenartexed -f C:\inetpub\logs\LogFiles\W3SVC1", "triage the newest 30 logs in a folder (Windows)"),
@@ -410,7 +493,8 @@ COMMANDS = (
     ("haveibeenartexed -f u_ex261210.log -o report.html", "save a report: .html, .json, .csv or .stix.json"),
     ("haveibeenartexed --server", "check this server, read-only (--root E:\\ or /mnt/e for an image)"),
     ("haveibeenartexed --ranges 203.0.113.0/24", "check your own public ranges"),
-    ("haveibeenartexed --update", "update the indicator feeds"),
+    ("haveibeenartexed --update", "update every source now"),
+    ("haveibeenartexed --dump-iocs artex.csv", "export the merged ARTEX indicator set (.csv or .stix.json)"),
     ("haveibeenartexed --help", "every option, with examples"),
 )
 
@@ -431,48 +515,83 @@ def help_(console: Console) -> None:
         lines.add_row(Text("  " + command), Text(what))
     console.print(lines)
     console.print()
-    console.print(Text(" Read-only on the server. Passive lookups only. Ctrl-C goes back, q quits.", style=SOFT))
+    console.print(Text(" Ctrl-C goes back, q quits.", style=SOFT))
     console.print()
 
 
+FAMILY = {"ip": "ip", "ipv4": "ip", "ipv6": "ip", "domain": "domain", "url": "url", "sha256": "hash", "sha1": "hash",
+          "md5": "hash", "user_agent": "user_agent", "console": "console", "proxy": "proxy", "tor": "tor",
+          "tranco": "tranco"}  # fmt: skip
+FAMILY_NAMES = {"ip": ("IP", "IPs"), "domain": ("domain", "domains"), "url": ("URL", "URLs"),
+                "hash": ("hash", "hashes"),
+                "user_agent": ("user agent", "user agents"), "console": ("console", "consoles"),
+                "proxy": ("proxy", "proxies"), "tor": ("Tor exit", "Tor exits"),
+                "tranco": ("ranked domain", "ranked domains")}  # fmt: skip
+
+
+def rows_by_type(counts: dict[str, int]) -> str:
+    """'3,210 IPs, 27 domains, 387 hashes': indicator types only, hashes together."""
+    total: dict[str, int] = {}
+    for kind, n in counts.items():
+        family = FAMILY.get(kind)
+        if family and n:
+            total[family] = total.get(family, 0) + n
+    order = list(FAMILY_NAMES)
+    return ", ".join(f"{total[k]:,} {FAMILY_NAMES[k][total[k] != 1]}" for k in sorted(total, key=order.index))
+
+
+def source_status(source, feed) -> tuple[str, str, str, str]:  # noqa: ANN001
+    """(status, style, last update, rows by type) for one registry entry."""
+    if source.kind == "lookup":
+        if source.needs_key and not source.has_key:
+            return "needs a key", SOFT, "per lookup", ""
+        return ("ready, key set" if source.has_key else "ready, no key needed"), OK, "per lookup", ""
+    if source.id == "psl":
+        return "ready", OK, "with the package", ""
+    if not source.ready:
+        return "needs a key", SOFT, "", ""
+    if source.id in feed.errors:
+        return f"unreadable copy ({feed.errors[source.id]})", WEIGHT["medium"], "", ""
+    if source.id not in feed.origin:
+        return "not downloaded yet: option 7 or --update", SOFT, "", ""
+    meta = feed.meta.get(source.id, {})
+    when = str(meta.get("fetched_at") or "")[:10] or "unknown"
+    origin = "cached" if feed.origin[source.id] == "cache" else "bundled snapshot"
+    counts = feed.counts.get(source.id, {})
+    rows = rows_by_type(counts) if counts else "no ARTEX files yet" if source.kind == "repo" else "no rows"
+    return origin, OK, when, rows
+
+
 def sources(console: Console, rules: Rules) -> None:
-    table = Table.grid(padding=(0, 3))
-    for _ in range(4):
-        table.add_column(no_wrap=True)
-    for cls in ALL:
-        s = cls()
-        try:
-            state = "ready" if s.key_name and s.key() else "no key needed"
-            style = OK
-        except NoKey:
-            state, style = "needs a key", SOFT
-        table.add_row(Text(s.title, style="bold"), Text(state, style=style),
-                      Text(", ".join(KIND[k] for k in s.kinds), style=SOFT),
-                      Text(s.signup if state == "needs a key" else "", style=SOFT))  # fmt: skip
-    rows = _rows()
-    rows.add_row("Sources", table)
-    rows.add_row("", "")
-    rows.add_row("Keys", Text("environment variables such as SHODAN_API_KEY, or ~/.config/haveibeenartexed/"
-                              "config.toml under [keys]. See docs/sources.md"))  # fmt: skip
     index = rules.index
     feed = index.feed
-    line = Text(index.describe())
-    for spec in SPECS:
-        if not spec.ready:
-            line.append(f"\nfeed: {spec.name}: {spec.needs}", style=SOFT)
-            continue
-        if spec.id not in feed.origin:
-            state = "not loaded" if spec.ship else "not downloaded yet: option 7 or --update"
-            line.append(f"\nfeed: {spec.name}: {state}", style=WEIGHT["medium"] if spec.ship else SOFT)
-            continue
-        origin = "cached" if feed.origin[spec.id] == "cache" else "the snapshot shipped with this version"
-        meta = feed.meta.get(spec.id, {})
-        sha = f", upstream {str(meta['sha'])[:7]}" if meta.get("sha") and spec.repo else ""
-        line.append(f"\nfeed: {spec.name} ({spec.homepage}, {spec.licence}), {origin}{sha}", style=SOFT)
-    line.append(f"\nlocal: {rules.path}, updated {rules.updated}", style=SOFT)
+    table = Table(box=None, padding=(0, 2), show_edge=False, header_style="bold")
+    table.add_column("Source", no_wrap=True)
+    table.add_column("Status", no_wrap=True)
+    table.add_column("Updated", no_wrap=True)
+    table.add_column("Rows", ratio=3, min_width=24)
+    table.add_column("Key", ratio=2, min_width=16)
+    groups = (("bulk", "ARTEX feeds"), ("repo", "Vendor repositories"), ("lookup", "Online lookups"),
+              ("reference", "Reference lists (context only)"))  # fmt: skip
+    for kind, heading in groups:
+        table.add_row(Text(heading, style=SOFT), "", "", "", "")
+        for source in registry.of_kind(kind):
+            status, style, when, rows = source_status(source, feed)
+            key = source.key_label or "none"
+            if source.key_env and source.has_key:
+                key += ": set"
+            table.add_row(Text("  " + source.name, style="bold"), Text(status, style=style), Text(when, style=SOFT),
+                          Text(rows, style=SOFT), Text(key, style=SOFT))  # fmt: skip
+    console.print(table)
+    console.print()
+    rows = _rows()
+    rows.add_row("Indicators", Text(index.describe()))
+    rows.add_row("Keys", Text("environment variables such as SHODAN_API_KEY, or ~/.config/haveibeenartexed/"
+                              "config.toml under [keys]. See docs/sources.md"))  # fmt: skip
+    line = Text(f"{rules.path}, updated {rules.updated}", style=SOFT)
     if rules.unverified():
         line.append(f"\n{rules.unverified()} local entries not yet verified against primary reporting",
                     style=WEIGHT["medium"])  # fmt: skip
-    rows.add_row("Rules", line)
+    rows.add_row("Local rules", line)
     console.print(rows)
     console.print()

@@ -1,0 +1,72 @@
+[
+ {
+  "pulse": {
+   "id": "pulse-a",
+   "name": "ARTEX agentic intrusions, December",
+   "author_name": "doc_analyst",
+   "tags": [
+    "agentic"
+   ],
+   "created": "2026-12-09T10:00:00"
+  },
+  "indicators": [
+   {
+    "indicator": "192.0.2.203",
+    "type": "IPv4",
+    "created": "2026-12-09T10:00:00",
+    "title": "ARTEX console"
+   },
+   {
+    "indicator": "relay.example.net",
+    "type": "hostname",
+    "created": "2026-12-09T10:00:00"
+   },
+   {
+    "indicator": "someone@example.net",
+    "type": "email",
+    "created": "2026-12-09T10:00:00"
+   }
+  ]
+ },
+ {
+  "pulse": {
+   "id": "pulse-b",
+   "name": "Agentic framework infrastructure",
+   "author_name": "second_analyst",
+   "tags": [
+    "ARTEX",
+    "AI"
+   ],
+   "created": "2026-12-10T10:00:00"
+  },
+  "indicators": [
+   {
+    "indicator": "192.0.2.203",
+    "type": "IPv4",
+    "created": "2026-12-10T10:00:00"
+   },
+   {
+    "indicator": "9b8a7f6e5d4c3b2a19087f6e5d4c3b2a19087f6e5d4c3b2a19087f6e5d4c3b2a",
+    "type": "FileHash-SHA256",
+    "created": "2026-12-10T10:00:00"
+   }
+  ]
+ },
+ {
+  "pulse": {
+   "id": "pulse-c",
+   "name": "Unrelated phishing kit",
+   "author_name": "someone",
+   "tags": [
+    "phishing"
+   ],
+   "created": "2026-12-10T10:00:00"
+  },
+  "indicators": [
+   {
+    "indicator": "198.51.100.99",
+    "type": "IPv4"
+   }
+  ]
+ }
+]

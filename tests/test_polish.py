@@ -79,7 +79,7 @@ def test_demo_key_matches_option_3(rules, monkeypatch):
 
 def test_menu_labels_and_footer(rules, monkeypatch):
     out = run_menu(["q"], rules, monkeypatch)
-    assert "[1] Check an IP address" in out
+    assert "[1] Check an IP, domain, URL or hash" in out
     assert "[4] Check this server (read-only)" in out and "inside mode" not in out
     assert "[d] Try a demo    [v] Verdict guide    [h] Help    [q] Quit" in out
     assert "[e] Export" not in out  # nothing to export yet
@@ -90,6 +90,6 @@ def test_export_shows_once_there_is_a_result(rules, monkeypatch):
     assert "[d] Try a demo    [e] Export    [v] Verdict guide    [h] Help    [q] Quit" in out
 
 
-def test_option_1_takes_only_an_address(rules, monkeypatch):
-    out = run_menu(["1", "a" * 64, "1", "c2.example.net", "q"], rules, monkeypatch)
-    assert out.count("is not an IP address, such as 203.0.113.42") == 2
+def test_option_1_takes_only_an_indicator(rules, monkeypatch):
+    out = run_menu(["1", "Mozilla/5.0 (X11)", "1", "not an indicator", "q"], rules, monkeypatch)
+    assert out.count("is not an IP, domain, URL or hash") == 2

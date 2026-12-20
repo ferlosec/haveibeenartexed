@@ -29,13 +29,13 @@ with contextlib.suppress(ImportError):  # history and line editing where availab
     import readline  # noqa: F401
 
 OPTIONS = (
-    ("1", "Check an IP address", ""),
+    ("1", "Check an IP, domain, URL or hash", ""),
     ("2", "Check a user agent string", ""),
     ("3", "Triage a web server log", " (IIS, nginx, Apache)"),
     ("4", "Check this server", " (read-only)"),
     ("5", "Check my public IP ranges", ""),
     ("6", "Sources and API keys", ""),
-    ("7", "Update detection rules", ""),
+    ("7", "Update the sources", ""),
 )
 FOOTER = (("d", "Try a demo"), ("e", "Export"), ("v", "Verdict guide"), ("h", "Help"), ("q", "Quit"))
 QUIT, MENU = ("q", "quit", "exit"), ("m", "menu")
@@ -112,10 +112,15 @@ class Session:
     # ------------------------------------------------------------ the options
 
     def ip(self) -> None:
-        value = ask("ip")
+        self.console.print(Text("  An IP, domain, URL or file hash (MD5, SHA-1, SHA-256). Defanged is fine: "
+                                "example[.]com, hxxps://...", style=SOFT))  # fmt: skip
+        value = ask("ioc")
+        if not value:
+            return
         target = classify(value)
-        if target.kind != "ip":
-            return self.say("!", f"{value} is not an IP address, such as 203.0.113.42", WEIGHT["medium"])
+        if target.kind not in ("ip", "domain", "url", "hash"):
+            return self.say("!", f"{value} is not an IP, domain, URL or hash, such as 203.0.113.42 or example.com",
+                            WEIGHT["medium"])  # fmt: skip
         self.indicator(target)
 
     def ua(self) -> None:
@@ -226,7 +231,10 @@ class Session:
         render.sources(self.console, self.engine.rules)
 
     def update(self) -> None:
-        with self.console.status("updating the indicator feeds…", spinner="dots"):
+        if self.engine.offline:
+            return self.say("!", "offline (--offline): nothing downloaded. Run without --offline to update",
+                            WEIGHT["medium"])  # fmt: skip
+        with self.console.status("updating the sources…", spinner="dots"):
             result = feed.update()
         refreshed = None
         if shodan.key() and not result.failed:
@@ -253,7 +261,7 @@ class Session:
             self.console.print(Text(f"  rules updated in the background: {self.engine.rules.index.describe()}",
                                     style=SOFT))  # fmt: skip
         elif result.failed:
-            self.console.print(Text("  rules: could not reach the feeds; using the cached copy", style=SOFT))
+            self.console.print(Text("  rules: could not reach the sources; using the cached copies", style=SOFT))
 
     def guide(self) -> None:
         self.console.print()
@@ -270,7 +278,7 @@ class Session:
         written = [
             report.write(str(folder / name), self.last, self.engine.rules.updated) for name in report.DEFAULT_NAMES
         ]
-        self.say("+", "saved " + "  ".join(str(p) for p in written))
+        self.say("+", "saved " + "  ".join(str(p) for p in written))  # absolute paths: write() resolves them
 
     # ------------------------------------------------------------ the loop
 
@@ -280,7 +288,6 @@ class Session:
         if shown:
             self.console.print()
             self.console.print(shown)
-            self.console.print(render.rules_line(self.engine.rules))
             self.console.print()
         self.background = feed.auto(offline=self.engine.offline)
         show_menu(self.console, export=bool(self.last))
@@ -297,16 +304,12 @@ class Session:
                 action = actions.get(choice.lower())
                 if action:
                     action()
-                    continue
-                # A log path or a pasted log line is triaged; anything else is an indicator typed straight in.
-                if logs.looks_like_log(choice):
+                elif logs.looks_like_log(choice):  # a pasted log line, or a log path, is triaged
                     self.pasted_log(choice)
-                    continue
-                if self.typed_path(choice):
-                    continue
-                targets = split(choice)
-                for target in targets:
-                    self.indicator(target)
+                elif not self.typed_path(choice):  # anything else is an indicator typed straight in
+                    for target in split(choice):
+                        self.indicator(target)
+                show_menu(self.console, export=bool(self.last))  # back at the prompt: show the options again
             except Back:
                 self.console.print()
                 show_menu(self.console, export=bool(self.last))

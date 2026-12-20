@@ -2,13 +2,14 @@
 
   haveibeenartexed                               the menu, in a terminal
   haveibeenartexed --demo                        triage the bundled sample log
-  haveibeenartexed 203.0.113.42                  IP addresses or user agents
+  haveibeenartexed 203.0.113.42                  IPs, domains, URLs, file hashes or user agents
   haveibeenartexed --ua "Mozilla/5.0 ..."        force a value to be read as a user agent
   haveibeenartexed -f u_ex261210.log             a log file, or a folder of them
   haveibeenartexed -f W3SVC1 --ip 203.0.113.42   one address through the logs
   haveibeenartexed --server [--root E:\\]         the read-only server check
   haveibeenartexed --ranges 203.0.113.0/24       your own public ranges
   haveibeenartexed --web                         the local web interface
+  haveibeenartexed --dump-iocs artex.csv         the merged ARTEX indicator set, for a SIEM
 
 Exit code: 0 nothing or a weak lead, 1 likely or knocked, 2 operator or artexed, 3 usage error.
 """
@@ -50,9 +51,12 @@ examples:
   try it on the bundled sample IIS log (documentation addresses)
     haveibeenartexed --demo
 
-  check an IP address (several at once is fine)
+  check an IP, domain, URL or file hash (MD5, SHA-1, SHA-256); defanged values are fine
     haveibeenartexed 203.0.113.42
     haveibeenartexed 203.0.113.42 198.51.100.23
+    haveibeenartexed staging.example[.]com
+    haveibeenartexed "hxxps://example[.]com/dl/payload.exe"
+    haveibeenartexed 275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f
 
   check a user agent: always quote it, it contains spaces
     haveibeenartexed --ua "Mozilla/5.0 (compatible; ARTEX-F5-FP)"
@@ -84,6 +88,10 @@ examples:
   check your own public ranges
     haveibeenartexed --ranges 203.0.113.0/24,198.51.100.0/28
 
+  export the merged ARTEX indicator set for a SIEM (CSV or STIX 2.1)
+    haveibeenartexed --dump-iocs artex.csv
+    haveibeenartexed --dump-iocs artex.stix.json --include-context
+
   no arguments starts the interactive menu. Exit codes: 0 nothing or a weak lead,
   1 likely or knocked, 2 operator, artexed or a log with no readable lines, 3 a usage error.
 """
@@ -93,7 +101,8 @@ def parser() -> argparse.ArgumentParser:
     p = Parser(prog=art.COMMAND, description=f"{art.NAME}: {art.WHAT}. Read-only and passive.",
                epilog=EXAMPLES, formatter_class=argparse.RawDescriptionHelpFormatter)  # fmt: skip
     p.add_argument("values", nargs="*", metavar="VALUE",
-                   help="IP addresses or user agents to check. '-' reads them, or a log, from stdin")  # fmt: skip
+                   help="IPs, domains, URLs, file hashes or user agents to check, defanged or not. '-' reads "
+                        "them, or a log, from stdin")  # fmt: skip
     p.add_argument("--version", action="version", version=f"{art.COMMAND} {__version__}")
 
     look = p.add_argument_group("indicators")
@@ -117,14 +126,21 @@ def parser() -> argparse.ArgumentParser:
                         help="check your own public ranges: 203.0.113.0/24, comma-separated for more")  # fmt: skip
 
     sources = p.add_argument_group("sources and indicators")
-    sources.add_argument("--sources", action="store_true", help="show sources, keys and the indicator feeds")
-    sources.add_argument("--update", action="store_true", help="update the indicator feeds now")
+    sources.add_argument("--sources", action="store_true",
+                         help="every source: status, last update, rows by type and the key it needs")  # fmt: skip
+    sources.add_argument("--update", action="store_true", help="update every source now, with what changed")
     sources.add_argument("--shodan", action="store_true",
                          help="with --update: also run the published ARTEX Shodan queries with your key "
                               "(uses query credits)")  # fmt: skip
     sources.add_argument("--offline", action="store_true", help="indicators and local analysis only, no lookups")
     sources.add_argument("--only", metavar="NAMES", help="comma-separated source names to ask, such as shodan,censys")
     sources.add_argument("--rules", metavar="FILE", help="another local rules file")
+    sources.add_argument("--dump-iocs", metavar="FILE",
+                         help="write the merged ARTEX indicator set with reporters and confidence: a .csv, or a "
+                              ".stix.json STIX 2.1 bundle")  # fmt: skip
+    sources.add_argument("--include-context", action="store_true",
+                         help="with --dump-iocs: also write the shared services (context, not ARTEX "
+                              "indicators)")  # fmt: skip
 
     output = p.add_argument_group("output")
     output.add_argument("-o", "--output", action="append", default=[], metavar="FILE",
@@ -155,6 +171,8 @@ def main(argv: list[str] | None = None) -> int:
             p.error(f"--ip needs an IP address, such as --ip 198.51.100.23, not {args.ip!r}")
     if args.shodan and not args.update:
         p.error("--shodan works with --update: haveibeenartexed --update --shodan")
+    if args.include_context and not args.dump_iocs:
+        p.error("--include-context works with --dump-iocs: haveibeenartexed --dump-iocs artex.csv --include-context")
     if args.root and not args.server:
         p.error("--root works with --server: haveibeenartexed --server --root E:\\")
     console = Console(no_color=args.plain, highlight=False, stderr=args.json)
@@ -170,6 +188,14 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.sources:
         render.sources(console, rules)
+        return 0
+    if args.dump_iocs:
+        written, tally = report.dump_iocs(rules.index, args.dump_iocs, include_context=args.include_context)
+        what = render.rows_by_type(dict(tally))
+        console.print(Text.assemble(("[+] ", OK), f"wrote {sum(tally.values()):,} ARTEX indicators ({what}) to"))
+        console.print(f"    {written}", soft_wrap=True)
+        if not args.include_context:
+            console.print(Text("    shared services left out: --include-context adds them", style=SOFT))
         return 0
     if args.update:
         if args.offline:

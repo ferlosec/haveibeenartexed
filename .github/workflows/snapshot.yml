@@ -1,0 +1,53 @@
+name: snapshot
+on:
+  schedule:
+    - cron: "17 5 * * *"  # daily
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+concurrency:
+  group: snapshot
+  cancel-in-progress: true
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -e ".[dev]"
+      - name: Update every source, as a user would
+        env:
+          ABUSECH_AUTH_KEY: ${{ secrets.ABUSECH_AUTH_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          XDG_CACHE_HOME: ${{ runner.temp }}/cache
+        run: haveibeenartexed --update --plain | tee "$RUNNER_TEMP/update.txt"
+      - name: Refresh the bundled snapshots
+        env:
+          ABUSECH_AUTH_KEY: ${{ secrets.ABUSECH_AUTH_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          XDG_CACHE_HOME: ${{ runner.temp }}/cache
+        run: python scripts/feed_snapshot.py
+      - run: pytest -q
+      - name: Pull request body
+        run: |
+          {
+            echo "Daily refresh of the bundled source snapshots in src/haveibeenartexed/data/feed/."
+            echo
+            echo '```text'
+            cat "$RUNNER_TEMP/update.txt"
+            echo '```'
+            echo
+            echo "Every snapshot was validated by scripts/feed_snapshot.py and the tests passed."
+          } > "$RUNNER_TEMP/body.md"
+      - uses: peter-evans/create-pull-request@v7
+        with:
+          branch: snapshot/daily
+          delete-branch: true
+          commit-message: "Refresh bundled source snapshots"
+          title: "Refresh bundled source snapshots"
+          body-path: ${{ runner.temp }}/body.md
+          add-paths: src/haveibeenartexed/data/feed
+          labels: snapshot

@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 
 from haveibeenartexed import paths
@@ -36,7 +38,8 @@ def test_windows_paths_are_left_alone_outside_wsl(linux):
 
 def test_home_is_expanded(linux, monkeypatch, tmp_path):
     monkeypatch.setenv("HOME", str(tmp_path))
-    assert paths.clean("-f ~/u_ex261210.log") == str(tmp_path / "u_ex261210.log")
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))  # what expanduser reads on Windows
+    assert Path(paths.clean("-f ~/u_ex261210.log")) == tmp_path / "u_ex261210.log"  # Windows keeps the "/"
 
 
 @pytest.mark.parametrize(

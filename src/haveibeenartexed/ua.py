@@ -14,8 +14,8 @@ from __future__ import annotations
 
 import re
 
-from .feed import FORKS
 from .models import Signal
+from .parsers import FORKS
 from .rules import Rules
 
 LEET = str.maketrans("4310572@$", "aeiostras")

@@ -1,88 +1,105 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 (2026-12-20)
 
-- **IP addresses, user agents, logs, the server and your ranges.** That is what HaveIBeenArtexed
-  checks. Anything else typed in gets "not an IP address, user agent or log". The urlscan.io
-  source and the MalwareBazaar feed are gone, the feeds keep addresses and user agents only, and
-  the server check no longer fingerprints the files it flags.
-- **Direct ARTEX feeds**, merged into the one index and refreshed daily: abuse.ch ThreatFox and
-  URLhaus (tag ARTEX, with `ABUSECH_AUTH_KEY`), AlienVault OTX pulses about
-  ARTEX (with `OTX_API_KEY`), and the FBI FLASH CSV, the ReversingLabs IOC CSV, the Cisco Talos
-  list and every Unit 42 ARTEX write-up (no key). A feed without its key is skipped quietly, and
-  option 6 says what it needs. The FBI and Talos snapshots ship with the tool. OTX,
-  ReversingLabs and Unit 42 are cache only.
-- **Agreement raises confidence.** A Talos, ReversingLabs, URLhaus or OTX entry is
-  medium alone, and high when an independent source lists the same value. A feed that
-  re-publishes the same reporter does not count twice.
-- **Per-feed update lines:** `ThreatFox +212 (212 IPs)`.
-- **Headline for a listed indicator.** A verdict that rests on one feed hit says "Listed ARTEX
-  indicator", with its confidence and source, instead of "ARTEX traffic".
-- **Suppression fix.** A `[[suppress]]` value now matches anywhere in a user agent, case
-  ignored, not only at the start. `Mozilla/5.0 (compatible; ArtexeAtlasBot/1.0; ...)` gives NO
-  ARTEX SIGNAL, with `--ua` and in log triage.
-- **Demo.** `--demo` and menu key `d` triage a sample IIS log that now ships inside the package
-  (`src/haveibeenartexed/data/demo/`), so it works after a pipx install.
-- **Menu labels.** Option 4 reads
-  "(read-only)". The footer shows `[d] Try a demo`, and `[e] Export` once there is a result.
-- **Docs:** the README opens with install and `--demo`, and the introduction cites the FBI FLASH
-  and Microsoft's ARTEX report.
+### Indicators and lookups
 
-- **Pasted log lines.** A log line pasted at `haveibeenartexed>` or `ua>` (a quoted
-  `"GET /path HTTP/1.1"` request, or any line the log parsers read) is triaged as a log, so its
-  address, path markers and user agent are all checked. Several lines are read until a blank line.
-  A quoted user agent at `ua>` is unquoted before matching.
-- **Log formats:** common and combined lines with a leading ISO-8601 time (`docker logs
-  --timestamps`, Kubernetes, collectors); that time is used. Skipped lines are counted.
-- **No verdict without log lines.** A log with no readable lines says `no web server log lines
-  found`, gives no verdict (never NOT ARTEXED) and exit code 2.
-- **One marker per request:** when one request matches markers that contain each other
-  (`zzz-nonexistent` inside `/zzz-nonexistent-xyz123`, two JWT prefixes), only the most specific
-  is kept.
-- **Log paths in the menu.** The `log>` prompt takes a path as pasted: quotes, `~` and a leading
-  `-f` or `--file` are fine, and under WSL `C:\` paths become `/mnt/c/...` (also with `-f`). A
-  wrong path shows the error and asks again; Enter goes back. A log path typed at
-  `haveibeenartexed>` is triaged, and a missing one says `no such file or folder` instead of
-  being checked as an indicator. The option 3 hint shows examples for WSL, Windows or Linux.
-- **Docs:** the README separates triage from the menu and from the command line (`-f` and `-o`
-  are command line only), adds Running in WSL and WSL install steps, and labels every `C:\`
-  example (Windows) next to its (WSL) form, also in `--help`.
-  The README example output, the "no key" note (now only with `-v`), the exit codes and
-  the troubleshooting table match the current behaviour, and unclear wording is rewritten.
-- **Faster start.** The built indicator index is saved in the cache folder and reused until a
-  feed, the rules file, the date or the program changes, and the HTTP library loads only when a
-  lookup needs it. The menu opens in about half the time.
-- **Three upstream feeds**, merged into one index and refreshed daily in the background (MIT
-  licensed, credited on every hit): ThreatDefence agentic-attack-detections, the AOF User-Agent
-  Tracker and CipherCortex artex-iocs. When feeds agree, the highest confidence wins and every
-  source is listed. Validated before use, cached in `~/.cache/haveibeenartexed/`, with a bundled
-  snapshot for offline use. Option 7 and `--update` print a change summary per feed.
-- **Console lists:** the ThreatDefence exposure list, CipherCortex host rows and the proxy pool.
-  A sighting in the last 30 days makes an IP an ARTEX OPERATOR; older is POSSIBLE; honeypots are
-  context. In log triage, an attacker on a list goes up one level. Option 5 flags your own
-  addresses on a list.
-- **Optional Shodan refresh** with your own key: the published ARTEX queries through the Shodan
-  search API (`--update --shodan`, or option 7).
-- Every hit prints the value, confidence, upstream context, original source and link.
-- User agents: wildcards (`artex/*`), prefixes (`artex-canary-`), forks labelled, local regexes,
-  and the `norma/0.4` caveat. Log triage: the feeds' URI strings, strings, file names and
-  headers, ARTEX probe paths and login names, and the norma fetch pattern.
-- **False-positive guards:** generic clients and heuristic patterns never
-  decide a verdict alone. `[[suppress]]` silences a value; ArtexeAtlasBot is suppressed by default.
-- `[[upstream_feeds]]` in `config.toml` adds feeds in the ThreatDefence format.
-- Ports are described, never shown bare: "ARTEX management console port open". The numbers are in
-  `-v` and the JSON `evidence`.
-- Output reports findings only: no "Next" steps, follow-up commands or remediation lists in the
-  terminal, web page or HTML report, for any check. The log's `actions` and the server check's
-  `checklist` stay in the JSON output for scripts.
-- Sources skipped for lack of a key are shown only with `-v`, as one dim line:
-  "not checked (no key): shodan, censys, ...".
-- Clearer log syntax. `--help` is grouped and ends with worked examples. `h` in the menu
-  lists the command-line syntax. Option 3 explains what to type and asks for an address to
-  follow (the menu's `--ip`). Usage errors say how to fix them: `--ip` without `-f`, an
-  `--ip` that is not an address, `--shodan` without `--update`, `--root` without `--server`.
-  The README has a new "Triaging logs" section.
-- The banner shows the rules in use, such as "8,326 ARTEX indicators from 5 feeds + local".
+- **IPs, domains, URLs and file hashes.** Option 1, the command line and the web form take an IP,
+  domain, URL, MD5, SHA-1 or SHA-256, defanged or not (`[.]`, `(.)`, `{.}`, `[dot]`, `hxxp`,
+  `fxp`). Option 1 is now "Check an IP, domain, URL or hash".
+- **What a hit shows:** `Reported by` (reporters, the feeds they came through, and how many
+  reports and feeds agree), `Used for`, `First seen` and `Report`. Results end there, with no
+  trailing notes.
+- **Shared services** answer NO ARTEX SIGNAL with the reason:
+  `service ARTEX agents are reported to use (legitimate per <reporter> via <feed>)` or
+  `widely used domain (Tranco rank <n>)`.
+- **Log triage** matches client IPs against the IP index and full request URLs against the URL
+  indicators. **The server check** hashes flagged files and every `.aspx .ashx .asmx .php .jsp`
+  file under the walked folders (up to 50 MB), and matches outbound connections against the IP
+  index.
+- **`--dump-iocs FILE`** writes the merged ARTEX indicator set as CSV or STIX 2.1, without shared
+  services unless `--include-context`.
+- **`--json`** leads each result with `verdict`, `type`, `reporters`, `confidence`, `sources`,
+  `first_seen`, `report`, `used_for` and `shared_service`; the full result is under `detail`.
+  The terminal result type moved from `type` to `result`.
+- Exports print absolute paths.
+
+### Sources
+
+- **A source registry**, `src/haveibeenartexed/sources.toml`: every source with its kind, what it
+  provides, key, licence, refresh interval, parser and whether a snapshot ships. The README table
+  is generated from it (`scripts/gen_sources_table.py`).
+- **Per-source cache** with `meta.json` (fetch time, ETag and Last-Modified, upstream commit, rows
+  by type, rows dropped and why). Each source refreshes in the background on its own interval
+  with conditional requests. A download is validated before it replaces anything, and the old copy
+  is kept on any failure.
+- **New sources:** the ReversingLabs and FBI FLASH CSVs in full (domains and URLs too), vendor
+  repositories discovered through the GitHub trees API (Unit 42, Cisco Talos, Arctic Wolf, ESET,
+  Sophos X-Ops; NemesIIS files excluded), abuse.ch ThreatFox, MalwareBazaar and URLhaus with
+  `ABUSECH_AUTH_KEY`, AlienVault OTX pulses with `OTX_API_KEY`, and the Tor exit list, Tranco and
+  the Public Suffix List as context. No generic malware feeds.
+- **Online lookups:** OTX pulses are one weak signal that never decides a verdict alone; ThreatFox lookups are graded by abuse.ch confidence and
+  cover domains, URLs and hashes; Censys accepts `CENSYS_API_ID` and `CENSYS_API_SECRET` (Search
+  API v2) as well as `CENSYS_API_TOKEN`. `GITHUB_TOKEN` raises the GitHub API limit.
+- **Option 6** lists every source with its status, last update, rows by type and key. **Option 7**
+  and `--update` print one line per source, such as `ThreatFox +12 (7 domains, 5 urls)`, and
+  `no ARTEX files yet` for a repository without ARTEX files. Option 7 does nothing under
+  `--offline`.
+- The menu heading is the banner alone; the indicator counts are in option 6 and after an update.
+  After each option the menu lists the options again.
+- The bundled snapshots are stored in the sources' own formats, each with its licence.
+- `config.toml` accepts key names as environment variables (`ABUSECH_AUTH_KEY = "..."`) or short
+  names.
+
+### Data quality rules
+
+Documented in `docs/rules.md` and tested on synthetic data.
+
+- Dropped and counted: rows a source marks unconfirmed or overlap-only (CipherCortex `suspected`
+  rows are its unconfirmed leads), rows cited only by NemesIIS lists, empty-file hashes, malformed
+  values.
+- Shared services are decided only by the source's notes or the Tranco top 10,000, never by a
+  list in the code.
+- Subdomains of a listed domain are context; wildcards match subdomains; an IP embedded in a host
+  name is checked as an IP; a URL matches only itself after normalisation.
+- One confidence scale across sources. Two independent reporters raise an indicator one level;
+  one reporter through several feeds does not; community pulses count as one reporter.
+- Reporters come from the source's attribution or the report URL (GitHub owner or registered
+  domain).
+- A Tor exit raises a verdict that already has an ARTEX signal one level, never to ARTEX OPERATOR.
+
+### Project
+
+- Python 3.10 to 3.13, tested on Ubuntu, Windows and macOS.
+- New docs: `docs/usage.md`, `docs/wsl.md`, `docs/faq.md`; `docs/sources.md`, `docs/rules.md` and
+  `docs/detection.md` rewritten. The README is shorter and leads with install, the demo and
+  examples.
+- Issue templates (false positive, missed detection, new source, bug) and a pull request template.
+- Releases publish to PyPI from a `v*` tag with trusted publishing. A daily workflow refreshes the
+  bundled snapshots and opens a pull request.
+- `scripts/acceptance.py` checks a live or offline install end to end against samples from the
+  merged index.
+
+### Also since 0.1.0
+
+- **Pasted log lines** at `haveibeenartexed>` or `ua>` are triaged as a log. Lines with a leading
+  ISO-8601 time (container runtimes, collectors) are read and that time is used; skipped lines are
+  counted.
+- **No verdict without log lines:** an unreadable log says `no web server log lines found`, gives
+  no verdict (never NOT ARTEXED) and exit code 2.
+- **One marker per request:** when markers contain each other, only the most specific is kept.
+- **Log paths in the menu** are taken as pasted: quotes, `~` and a leading `-f` are fine, and under
+  WSL `C:\` paths become `/mnt/c/...`. A missing path says `no such file or folder`.
+- **`[[suppress]]`** matches anywhere in a user agent, case ignored. ArtexeAtlasBot is suppressed
+  by default.
+- **Console lists:** a sighting in the last 30 days makes an IP an ARTEX OPERATOR, older is
+  POSSIBLE with the date, honeypots are context. An optional Shodan refresh runs the published
+  ARTEX queries with your key.
+- **Demo:** `--demo` and menu key `d` triage a sample IIS log that ships in the package.
+- Ports are described, never shown bare: "ARTEX management console port open".
+- Output reports findings only, with no remediation lists. Lookups skipped for lack of a key are
+  listed only with `-v`.
+- The built index is cached and reused until a source changes, which halves start time.
 
 ## 0.1.0 (2026-12-18)
 

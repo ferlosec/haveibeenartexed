@@ -12,7 +12,7 @@ def test_loopback_page_and_check(rules):
     try:
         body = urllib.request.urlopen(url, timeout=5).read().decode()
         assert "haveibeenartexed" in body and "<script" not in body
-        data = b"text=38.11.221.14%0AMozilla%2F5.0+ARTEX"
+        data = b"text=203.0.113.214%0AMozilla%2F5.0+ARTEX"
         result = urllib.request.urlopen(urllib.request.Request(url + "check", data=data), timeout=5).read().decode()
         assert "PEG TECH" in result and "user agent names ARTEX" in result
     finally:

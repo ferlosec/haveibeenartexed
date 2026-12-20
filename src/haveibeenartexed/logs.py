@@ -21,7 +21,7 @@ import re
 import statistics
 from collections import defaultdict
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from . import paths, ua
@@ -173,19 +173,19 @@ def _combined(line: str) -> Request | None:
         if match["iso"]:
             when = _iso(match["iso"])
         else:
-            when = datetime.strptime(match["ts"], "%d/%b/%Y:%H:%M:%S %z").astimezone(UTC).replace(tzinfo=None)
+            when = datetime.strptime(match["ts"], "%d/%b/%Y:%H:%M:%S %z").astimezone(timezone.utc).replace(tzinfo=None)
     except ValueError:
         return None
     stem, _, query = match["target"].partition("?")
     agent = match["agent"] or "-"
-    fields = {"line": line}
+    fields = {"line": line, "referer": match["referer"] or ""}
     return Request(when, match["ip"], match["method"], stem, query or "-", int(match["status"]), agent, fields)
 
 
 def _iso(stamp: str) -> datetime:
     """An ISO-8601 time, in UTC without a zone. No zone means UTC, as collectors write it."""
     when = datetime.fromisoformat(stamp.replace(",", ".").replace("Z", "+00:00"))
-    return when.astimezone(UTC).replace(tzinfo=None) if when.tzinfo else when
+    return when.astimezone(timezone.utc).replace(tzinfo=None) if when.tzinfo else when
 
 
 # ---------------------------------------------------------------- per address
@@ -397,6 +397,53 @@ def _feed(reqs: list[Request], rules: Rules, events: list[Event]) -> list[Signal
     return out
 
 
+def request_urls(r: Request) -> list[str]:
+    """Full URLs a request names: an absolute request target (proxy logs), the host and path when the
+    log records cs-host, and an absolute referer."""
+    out = []
+    target = r.stem + ("?" + r.query if r.query not in ("-", "") else "")
+    if "://" in r.stem:
+        out.append(target)
+    host = r.fields.get("cs-host", "")
+    if host and host != "-":
+        scheme = "https" if r.fields.get("s-port") == "443" else "http"
+        out.append(f"{scheme}://{host}{target}")
+    referer = r.fields.get("cs(Referer)") or r.fields.get("referer") or ""
+    if "://" in referer:
+        out.append(referer)
+    return out
+
+
+def _urls(reqs: list[Request], rules: Rules, events: list[Event]) -> list[Signal]:
+    """Full request URLs against the URL indicators: a listed URL matches only itself."""
+    index = rules.index
+    out: list[Signal] = []
+    seen: set[str] = set()
+    for r in reqs:
+        for link in request_urls(r):
+            ind = index.url(link)
+            if not ind or ind.value in seen:
+                continue
+            seen.add(ind.value)
+            out.append(ind.signal("listed ARTEX URL", "intel", f"request for listed ARTEX URL {ind.value}",
+                                  index.today, request=f"{r.method} {r.stem}", status=r.status))  # fmt: skip
+            events.append(Event(_stamp(r.when), r.ip, f"request for listed ARTEX URL {ind.value}",
+                                ind.weight(index.today), status=r.status))  # fmt: skip
+    return out
+
+
+def _listed_ip(address: str, rules: Rules) -> list[Signal]:
+    """The client address against the IP index, offline: exact entries and listed ranges."""
+    index = rules.index
+    if address.lower() in index.suppressed:
+        return []
+    ind = index.ip(address)
+    if not ind:
+        return []
+    short = "listed ARTEX address" if "/" not in ind.value else f"inside listed ARTEX range {ind.value}"
+    return [ind.signal("listed ARTEX address", "intel", short, index.today)]
+
+
 def _most_specific(found: list) -> list:  # noqa: ANN001  (Indicator)
     """One request matching /zzz-nonexistent-xyz123 and zzz-nonexistent is one marker: keep the longer.
     Same for two JWT prefixes of different lengths."""
@@ -453,7 +500,14 @@ def analyse(text: str, rules: Rules, *, source: str = "log", engine=None, ip: st
         signals = _exploit(mine, rules, events, report.webshells)
         signals += _chain(mine, first_seen, rules, events, report.webshells)
         signals += _recon(mine, rules, events) + _behaviour(mine, rules, events) + _identity(mine, rules, events)
-        signals += _feed(mine, rules, events) + _norma(mine)
+        signals += _feed(mine, rules, events) + _norma(mine) + _urls(mine, rules, events)
+        listed = _listed_ip(address, rules)
+        if listed and signals:
+            signals += listed
+        elif listed and listed[0].weight in ("strong", "medium"):
+            signals += listed
+            events.append(Event(_stamp(mine[0].when), address, f"first request from a {listed[0].short}",
+                                listed[0].weight))  # fmt: skip
         if signals:
             finding = Finding(Target("ip", address, f"{len(mine):,} requests in this log"), signals=signals)
             finding.facts["requests"] = str(len(mine))
@@ -493,7 +547,9 @@ def _enrich(report: LogReport, engine) -> None:  # noqa: ANN001
         return
     for finding in sorted(report.addresses, key=lambda f: -f.confidence)[:ENRICH_LIMIT]:
         outside = engine.check(Target("ip", finding.target.value))
-        finding.signals += [s for s in outside.signals if s.evidence.get("list") != "console"]
+        have = {s.evidence.get("indicator") for s in finding.signals if s.evidence.get("indicator")}
+        finding.signals += [s for s in outside.signals if s.evidence.get("list") != "console"
+                            and not (s.evidence.get("indicator") and s.evidence["indicator"] in have)]  # fmt: skip
         finding.asked = outside.asked
         finding.facts.update(outside.facts)
         finish(finding)

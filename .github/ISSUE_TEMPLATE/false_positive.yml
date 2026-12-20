@@ -1,0 +1,38 @@
+name: False positive
+description: A value, log or server that gets a verdict it should not.
+title: "False positive: "
+labels: ["false positive"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Defang indicators in prose (`example[.]com`) and leave out customer data,
+        credentials and non-public intelligence.
+  - type: input
+    id: value
+    attributes:
+      label: Value or input
+      description: The IP, domain, URL, hash or user agent, or the kind of log or check.
+      placeholder: cdn.example[.]com
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: "`haveibeenartexed --json <value>` is best: its reporters, sources and report fields show where the row came from."
+      render: json
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it is a false positive
+      description: What the value really is, and how you know (ownership, documentation, traffic you can explain).
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version and source update
+      description: "`haveibeenartexed --version`, and the source's last update from option 6."

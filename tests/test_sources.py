@@ -13,10 +13,10 @@ def test_gateway_is_strong(rules):
     assert any(s.name == "Sub2API gateway" and s.weight == "strong" for s in found)
 
 
-def test_engine_survives_network_failure(rules):
+def test_engine_survives_network_failure(rules, documentation_is_public):
     from haveibeenartexed.engine import Engine
     from haveibeenartexed.models import Target
 
-    finding = Engine(rules).check(Target("ip", "38.11.221.14"))
+    finding = Engine(rules).check(Target("ip", "203.0.113.214"))
     assert any(a.outcome == "error" for a in finding.asked)
     assert any(s.name == "in a reported operator range" for s in finding.signals)
