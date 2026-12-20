@@ -39,7 +39,7 @@ At the main prompt:
 
 ```text
 haveibeenartexed [VALUE ...] [--ua STRING] [-f PATH [--ip ADDRESS]] [--demo] [--server [--root PATH]]
-                 [--ranges CIDR] [--web] [--sources] [--guide] [--update [--shodan]] [--offline]
+                 [--ranges CIDR] [--web] [--sources] [--guide] [--update [--shodan] [--scans]] [--offline] [--online-lookups]
                  [--only NAMES] [--rules FILE] [--dump-iocs FILE [--include-context]]
                  [-o FILE] [--json] [-v] [--plain] [--version]
 ```
@@ -59,7 +59,9 @@ haveibeenartexed [VALUE ...] [--ua STRING] [-f PATH [--ip ADDRESS]] [--demo] [--
 | `--guide` | what each verdict means |
 | `--update` | update every source now and print what changed in each |
 | `--shodan` | with `--update`: also run the published ARTEX Shodan queries with your key (uses query credits) |
+| `--scans` | with `--update`: also search the scan engines you have keys for (FOFA, ZoomEye, Hunter.how, Netlas, ONYPHE, Criminal IP, urlscan.io, Validin) for ARTEX consoles (uses their credits) |
 | `--offline` | cached sources and local analysis only. Nothing touches the network |
+| `--online-lookups` | let log triage and the server check send the addresses they find to the online lookups. Off by default: your logs and server stay local |
 | `--only NAMES` | ask only these online lookups, such as `shodan,censys` |
 | `--rules FILE` | another local rules file |
 | `--dump-iocs FILE` | write the merged ARTEX indicator set: `.csv`, or `.stix.json` for a STIX 2.1 bundle |
@@ -243,7 +245,7 @@ With several checks in one run, the highest code wins.
 
 | Setting | Where |
 |---|---|
-| API keys | environment variables, or `[keys]` in `~/.config/haveibeenartexed/config.toml` (`%USERPROFILE%\.config\haveibeenartexed\` on Windows). See [sources.md](sources.md#keys) |
+| API keys | environment variables, or `[keys]` in `~/.config/haveibeenartexed/config.toml` (`%USERPROFILE%\.config\haveibeenartexed\` on Windows). See [sources.md](sources.md#api-keys) |
 | Cache | `~/.cache/haveibeenartexed/` (or `$XDG_CACHE_HOME`): one folder per source with its `meta.json`, and `index.pickle`, the built index (safe to delete) |
 | More feeds | `[[upstream_feeds]]` in `config.toml`, in the ThreatDefence column format, `https` only |
 | Local rules | `rules/iocs.toml` ships with the tool. A copy in `~/.config/haveibeenartexed/iocs.toml` wins when newer; `--rules FILE` overrides both. See [rules.md](rules.md) |
@@ -269,7 +271,7 @@ printed at startup, because an open instance would let anyone spend your API quo
 |---|---|
 | `haveibeenartexed: command not found` after installing | `pipx ensurepath`, then open a new terminal |
 | The block letters look broken | the terminal font lacks box-drawing characters: use Windows Terminal or a font such as Cascadia Mono |
-| `-v` lists a lookup as "not checked (no key)" | add its key, see [sources.md](sources.md#keys) |
+| `-v` lists a lookup as "not checked (no key)" | add its key, see [sources.md](sources.md#api-keys) |
 | A source says "rate limited" | wait, or add a key. For the vendor repositories, set `GITHUB_TOKEN` |
 | A source keeps "failed" | its cached copy, or the bundled snapshot, is still used. Check that `api.github.com`, `raw.githubusercontent.com`, `aof.s4.nz`, `www.ic3.gov` and the abuse.ch API hosts are reachable |
 | "no web server log lines found" | the file is not IIS W3C, or nginx and Apache common or combined |

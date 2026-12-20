@@ -15,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from haveibeenartexed import registry  # noqa: E402
+from haveibeenartexed import registry, scans  # noqa: E402
 
 README = ROOT / "README.md"
 START, END = "<!-- sources:start -->", "<!-- sources:end -->"
@@ -23,10 +23,11 @@ GROUPS = (
     ("bulk", "ARTEX feeds", "downloaded whole, matched locally"),
     ("repo", "Vendor repositories", "every file with ARTEX in its path, found through the GitHub trees API"),
     ("lookup", "Online lookups", "asked per value at check time"),
+    ("scan", "Scan engines", "searched for ARTEX consoles with `--update --scans`, with your keys"),
     ("reference", "Reference lists", "context only, never an ARTEX verdict"),
 )
 WHAT = {"ip": "IPs", "domain": "domains", "url": "URLs", "hash": "hashes", "user_agent": "user agents",
-        "console": "consoles", "shared_service": "shared services", "context": "context"}  # fmt: skip
+        "console": "consoles", "shared_service": "shared services", "context": "context", "grade": "grades"}  # fmt: skip
 EVERY = {"1d": "daily", "7d": "weekly", "12h": "twice a day", "6h": "every 6 hours"}
 
 
@@ -43,8 +44,14 @@ def table() -> str:
             "| Source | Provides | Key | Licence | Refresh |",
             "|---|---|---|---|---|",
         ]
-        for s in registry.of_kind(kind):
-            refresh = "per lookup" if kind == "lookup" else EVERY.get(s.interval, s.interval)
+        engines = set(scans.ENGINES) - {"urlscan"}  # urlscan also answers per value: listed as a lookup
+        listed = registry.of_kind("lookup" if kind == "scan" else kind)
+        if kind in ("lookup", "scan"):
+            listed = [s for s in listed if (s.id in engines) == (kind == "scan")]
+        for s in listed:
+            refresh = {"lookup": "per lookup", "scan": "with --update --scans"}.get(kind) or EVERY.get(
+                s.interval, s.interval
+            )
             if s.id == "psl":
                 refresh = "with the package"
             shipped = " (snapshot ships)" if s.bundled else ""

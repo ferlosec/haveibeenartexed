@@ -71,7 +71,13 @@ template. If the row comes from an upstream feed, the fix usually belongs upstre
 **What leaves my machine?**
 Only the value you check, sent to the online lookups, and only when it is a public value (private
 and documentation addresses are never sent). Log contents, file contents and server details stay
-local. `--offline` sends nothing at all.
+local: log triage and the server check match against the local indicators only, unless you pass
+`--online-lookups`. Scan engines receive the published console fingerprints, nothing of yours.
+`--offline` sends nothing at all.
+
+**Why does a hash with 50 VirusTotal detections still say NO ARTEX SIGNAL?**
+Detections say a file is malicious, not who uses it. They are shown as context. A vendor label,
+sandbox family or YARA rule that names ARTEX or one of its forks is what counts.
 
 **Is the server check safe to run on a production server?**
 It is read-only: it lists and hashes files, reads logs, and runs `netstat -ano` and `wevtutil qe`.

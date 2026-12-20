@@ -1,0 +1,27 @@
+{
+  "source": "https://github.com/SecureDataSolutions/artex-hunting-pack",
+  "fetched_at": "2026-12-20T11:58:13+00:00",
+  "commit": "9c1ff50be6b2bc6cee5c1cc1d587e42d3d9b9321",
+  "upstream_date": "2026-11-26",
+  "files": {
+    "iocs.csv": {
+      "etag": "W/\"99de01dc3e06f1654f1ebcad3c851bbb11568d26af8af53da571e569a784d6fe\""
+    }
+  },
+  "commit_stamp": {
+    "etag": "W/\"f41815d7e1358e90a09ed80c7f88c1a862f1921d8639ba7714465ee2636d562c\"",
+    "last_modified": "Thu, 26 Nov 2026 01:26:45 GMT"
+  },
+  "rows_by_type": {
+    "ip": 115,
+    "domain": 19,
+    "user_agent": 22,
+    "sha256": 4,
+    "docker_image": 2
+  },
+  "dropped": {
+    "type entra_app_id not used": 3,
+    "type x509_sha256 not used": 1,
+    "malformed IP": 2
+  }
+}

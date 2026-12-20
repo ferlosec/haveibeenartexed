@@ -1,5 +1,48 @@
 # Changelog
 
+## 0.3.0 (2026-12-20)
+
+### Sources
+
+- **Defensive Networks ARTEX IOC Feed**: IPs, domains, consoles, URLs and hashes, graded by the
+  feed's confidence or tier. Compromised hosts are labelled as victims, never operator
+  infrastructure, and values in its exclusions list are never indexed. Cached, not shipped (CC BY-NC).
+- **SecureDataSolutions artex-hunting-pack**: IPs, domains, hashes and user agents with the
+  original reporter per row. Shipped.
+- **agentic-ioc-audit**: Admiralty grades on hits (`graded B2 by agentic-ioc-audit`). Past the
+  audit's expiry an indicator drops one confidence level and says so.
+- **MISP warninglists**: CDNs, public DNS and well-known services are shared services, context
+  only; cloud and hosting ranges are a note on IP lookups.
+- **Fork names are learned from the sources** (ThreatDefence and the AOF tracker) instead of a
+  fixed list, and drive repository discovery, user-agent labels and intel keyword matching.
+- A repository with no ARTEX files yet says so in option 6 and is not counted as a source.
+
+### Online lookups and scan engines
+
+- **New per-value lookups**, each with your own key: VirusTotal, Hybrid Analysis, Triage,
+  YARAify, Pulsedive, urlscan.io, Validin and IPinfo. Detections, scores and risk ratings are
+  context; only a label, family, tag or YARA rule naming ARTEX or a fork counts.
+- **`--update --scans`** (or `y` after option 7) searches FOFA, ZoomEye, Hunter.how, Netlas,
+  ONYPHE, Criminal IP, urlscan.io and Validin for ARTEX consoles, using the published console
+  fingerprints written in each engine's syntax. Hosts join the console list as
+  `seen by your scans`; urlscan.io and Validin rows are context.
+- Online answers are cached for 24 hours and requests are spaced to each API's free tier.
+- **`--online-lookups`**: log triage and the server check now use the local indicators only
+  unless this is passed. A log pasted into the web interface always stays local.
+- Option 6 groups scan engines separately and gives a sign-up link for every missing key.
+  docs/sources.md has an API keys section covering every key and how to set it on Linux, WSL and
+  Windows.
+
+### Fixes
+
+- Option 6 counts unique indicators from the merged index, with how many are only in that
+  source, instead of raw rows. Totals now agree with the launch line.
+- Option 6 layout: one line per source, counts and keys indented beneath it.
+- Typing a command line (`haveibeenartexed --update`, `-f access.log`) at the menu prompt runs
+  the matching option instead of being read as an indicator.
+- ARTEX and fork names in user agents and intel text match as whole words, so a name inside a
+  longer word is no longer a hit.
+
 ## 0.2.0 (2026-12-20)
 
 ### Indicators and lookups
