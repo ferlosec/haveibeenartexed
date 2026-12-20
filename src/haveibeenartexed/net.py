@@ -35,6 +35,8 @@ INTERVAL = {
     "yaraify-api.abuse.ch": 1.0,
     "pulsedive.com": 2.0,  # 30 a minute
     "urlscan.io": 2.0,
+    "fofa.info": 1.0,
+    "api.zoomeye.ai": 1.0,
     "api.hunter.how": 2.0,
     "app.netlas.io": 1.0,
     "www.onyphe.io": 1.0,

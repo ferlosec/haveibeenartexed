@@ -105,7 +105,7 @@ class Engine:
             return
         finding.notes.append(
             "Not in any published ARTEX list. Live console checks need a scan-engine key "
-            "(Shodan, Censys, Netlas, ONYPHE…): see option 6."
+            "(Shodan, Censys, FOFA, ZoomEye…): see option 6."
         )
 
     def _embedded(self, finding: Finding) -> None:

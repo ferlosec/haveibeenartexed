@@ -1,9 +1,5 @@
 # Changelog
 
-## 0.2.2 (2026-12-21)
-
-- Documentation updates.
-
 ## 0.2.1 (2026-12-20)
 
 Console detection from source markers, CipherCortex HOSTS.md, neighbour context.
@@ -16,7 +12,7 @@ Console detection from source markers, CipherCortex HOSTS.md, neighbour context.
   `HOSTS.md`, and CipherCortex certificate rows about the ARTEX panel. The empty `page_title` and
   `favicon` rules are gone. The marker list is in docs/detection.md, generated from the sources.
 - **Every service a scanner returns is matched against them**: Shodan and Censys host records, and
-  Hunter.how, Netlas, ONYPHE and Criminal IP asked about the address. A page title,
+  FOFA, ZoomEye, Hunter.how, Netlas, ONYPHE and Criminal IP asked about the address. A page title,
   HTML or favicon marker on a scan from the last 30 days is ARTEX OPERATOR, shown with the scan date,
   port, marker and source. Auth realm, header and certificate markers are medium (probable). An
   address serving a live console that no list had yet, such as a host titled
@@ -54,7 +50,7 @@ Console detection from source markers, CipherCortex HOSTS.md, neighbour context.
 - **New per-value lookups**, each with your own key: VirusTotal, Hybrid Analysis, Triage,
   YARAify, Pulsedive, urlscan.io, Validin and IPinfo. Detections, scores and risk ratings are
   context; only a label, family, tag or YARA rule naming ARTEX or a fork counts.
-- **Console searches** of Hunter.how, Netlas, ONYPHE, Criminal IP, urlscan.io and
+- **Console searches** of FOFA, ZoomEye, Hunter.how, Netlas, ONYPHE, Criminal IP, urlscan.io and
   Validin, using the console markers written in each engine's syntax. Hosts join the console list as
   `seen by your scans`; urlscan.io and Validin rows are context.
 - Online answers are cached for 24 hours and requests are spaced to each API's free tier.

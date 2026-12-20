@@ -127,6 +127,8 @@ or `CENSYS_API_ID` and `CENSYS_API_SECRET` (Search v2).
 |---|---|---|
 | [Shodan](https://www.shodan.io) | `SHODAN_API_KEY` | the published queries, every page the plan allows |
 | [Censys](https://search.censys.io) | `CENSYS_API_TOKEN`, or `CENSYS_API_ID` + `CENSYS_API_SECRET` | title, body, certificate |
+| [FOFA](https://en.fofa.info) | `FOFA_KEY` | title, body, favicon hash, certificate, auth realm, header |
+| [ZoomEye](https://www.zoomeye.ai) | `ZOOMEYE_API_KEY` | title, body, favicon hash, certificate |
 | [Hunter.how](https://hunter.how) | `HUNTER_HOW_API_KEY` | title, body; the last 30 days |
 | [Netlas](https://netlas.io) | `NETLAS_API_KEY` | title, body, certificate |
 | [ONYPHE](https://www.onyphe.io) | `ONYPHE_API_KEY` | title |
@@ -171,6 +173,8 @@ which keys are set and, for each one missing, the sign-up page.
 | `TRIAGE_API_KEY` | `triage` | tria.ge sandbox runs for hashes | [tria.ge](https://tria.ge/signup) |
 | `PULSEDIVE_API_KEY` | `pulsedive` | Pulsedive threats and risk | [pulsedive.com](https://pulsedive.com/register) |
 | `URLSCAN_API_KEY` | `urlscan` | urlscan.io page captures, per value and on `--update` | [urlscan.io](https://urlscan.io/user/signup) |
+| `FOFA_KEY` | `fofa` | FOFA console search | [en.fofa.info](https://en.fofa.info) |
+| `ZOOMEYE_API_KEY` | `zoomeye` | ZoomEye console search | [zoomeye.ai](https://www.zoomeye.ai) |
 | `HUNTER_HOW_API_KEY` | `hunter_how` | Hunter.how console search | [hunter.how](https://hunter.how) |
 | `NETLAS_API_KEY` | `netlas` | Netlas console search | [app.netlas.io](https://app.netlas.io/registration/) |
 | `ONYPHE_API_KEY` | `onyphe` | ONYPHE console search | [onyphe.io](https://www.onyphe.io/signup) |
@@ -211,7 +215,7 @@ Keys in the file stay out of shell history and apply in every shell. On Linux an
 [keys]
 VT_API_KEY = "..."
 ABUSECH_AUTH_KEY = "..."
-NETLAS_API_KEY = "..."
+FOFA_KEY = "..."
 ```
 
 Environment variables win over the file, and `HAVEIBEENARTEXED_<VARIABLE>` wins over the plain

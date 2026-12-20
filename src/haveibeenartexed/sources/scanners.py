@@ -266,7 +266,7 @@ class Censys(Source):
 
 
 class ScanEngine(Source):
-    """Hunter.how, Netlas, ONYPHE or Criminal IP asked what it recorded on one address,
+    """FOFA, ZoomEye, Hunter.how, Netlas, ONYPHE or Criminal IP asked what it recorded on one address,
     matched against the console markers. Each costs that engine's credits; answers are cached a day."""
 
     kinds = ("ip",)
@@ -288,6 +288,8 @@ def _engine(engine: str, title: str, site: str, signup: str) -> type[ScanEngine]
     )
 
 
+FOFA = _engine("fofa", "FOFA", "https://en.fofa.info", "https://en.fofa.info")
+ZoomEye = _engine("zoomeye", "ZoomEye", "https://www.zoomeye.ai", "https://www.zoomeye.ai")
 HunterHow = _engine("hunter_how", "Hunter.how", "https://hunter.how", "https://hunter.how")
 Netlas = _engine("netlas", "Netlas", "https://app.netlas.io", "https://app.netlas.io/registration/")
 Onyphe = _engine("onyphe", "ONYPHE", "https://www.onyphe.io", "https://www.onyphe.io/signup")

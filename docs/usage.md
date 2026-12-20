@@ -57,7 +57,7 @@ haveibeenartexed [VALUE ...] [--ua STRING] [-f PATH [--ip ADDRESS]] [--demo] [--
 | `--web` | start the local web interface (`--host`, `--port`) |
 | `--sources` | every source: status, last update, rows by type and key |
 | `--guide` | what each verdict means |
-| `--update` | update every source now and print what changed in each. With scan-engine keys set (Shodan, Censys, Hunter.how, Netlas, ONYPHE, Criminal IP, urlscan.io, Validin), also searches each for ARTEX consoles, which uses their credits. `-v` adds the console marker counts |
+| `--update` | update every source now and print what changed in each. With scan-engine keys set (Shodan, Censys, FOFA, ZoomEye, Hunter.how, Netlas, ONYPHE, Criminal IP, urlscan.io, Validin), also searches each for ARTEX consoles, which uses their credits. `-v` adds the console marker counts |
 | `--shodan`, `--scans` | accepted for older scripts: `--update` already runs the searches when the keys are set |
 | `--offline` | cached sources and local analysis only. Nothing touches the network |
 | `--online-lookups` | let log triage and the server check send the addresses they find to the online lookups. Off by default: your logs and server stay local |

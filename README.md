@@ -236,6 +236,8 @@ indicator one confidence level; the same reporter seen through two feeds does no
 | Source | Provides | Key | Licence | Refresh |
 |---|---|---|---|---|
 | [Censys](https://search.censys.io) | IPs, consoles | `CENSYS_API_ID + CENSYS_API_SECRET (or CENSYS_API_TOKEN)` | Censys terms, your account | per lookup and --update |
+| [FOFA](https://en.fofa.info) | IPs, consoles | `FOFA_KEY` | FOFA terms, your account | per lookup and --update |
+| [ZoomEye](https://www.zoomeye.ai) | IPs, consoles | `ZOOMEYE_API_KEY` | ZoomEye terms, your account | per lookup and --update |
 | [Hunter.how](https://hunter.how) | IPs, consoles | `HUNTER_HOW_API_KEY` | Hunter.how terms, your account | per lookup and --update |
 | [Netlas](https://netlas.io) | IPs, consoles | `NETLAS_API_KEY` | Netlas terms, your account | per lookup and --update |
 | [ONYPHE](https://www.onyphe.io) | IPs, consoles | `ONYPHE_API_KEY` | ONYPHE terms, your account | per lookup and --update |
@@ -275,7 +277,7 @@ ARTEX consoles. Option 6 shows which are set and where to get the rest.
 | `HYBRID_ANALYSIS_API_KEY`, `TRIAGE_API_KEY` | sandbox families and tags for hashes | [hybrid-analysis.com](https://www.hybrid-analysis.com/signup), [tria.ge](https://tria.ge/signup) |
 | `PULSEDIVE_API_KEY` | Pulsedive threats and risk | [pulsedive.com](https://pulsedive.com/register) |
 | `URLSCAN_API_KEY`, `VALIDIN_API_KEY` | page captures and passive DNS, as context | [urlscan.io](https://urlscan.io/user/signup), [validin.com](https://app.validin.com/signup) |
-| `HUNTER_HOW_API_KEY`, `NETLAS_API_KEY`, `ONYPHE_API_KEY`, `CRIMINALIP_API_KEY` | live console checks per IP, and console searches on `--update` | see [docs/sources.md](docs/sources.md#api-keys) |
+| `FOFA_KEY`, `ZOOMEYE_API_KEY`, `HUNTER_HOW_API_KEY`, `NETLAS_API_KEY`, `ONYPHE_API_KEY`, `CRIMINALIP_API_KEY` | live console checks per IP, and console searches on `--update` | see [docs/sources.md](docs/sources.md#api-keys) |
 | `IPINFO_TOKEN`, `ABUSEIPDB_API_KEY`, `GREYNOISE_API_KEY`, `SPUR_TOKEN` | network context: ASN, hosting, VPN, abuse reports | see [docs/sources.md](docs/sources.md#api-keys) |
 | `GITHUB_TOKEN` | a higher GitHub API limit for the vendor repositories | optional |
 

@@ -71,6 +71,21 @@ def _pick(d: dict, *paths: str) -> str:
 # ---------------------------------------------------------------- one function per engine: query -> hosts
 
 
+def fofa(key: str, query: str) -> list[Hit]:
+    data = net.get("https://fofa.info/api/v1/search/all", params={
+        "key": key, "qbase64": _b64(query), "fields": "ip,port,title,lastupdatetime", "size": 100}).json()  # fmt: skip
+    if data.get("error"):
+        raise net.SourceError(str(data.get("errmsg") or "FOFA error"))
+    return [Hit(str(r[0]), str(r[1]), str(r[2]), str(r[3])[:10]) for r in data.get("results") or [] if r]
+
+
+def zoomeye(key: str, query: str) -> list[Hit]:
+    data = net.post("https://api.zoomeye.ai/v2/search", headers={"API-KEY": key}, json={
+        "qbase64": _b64(query), "page": 1, "pagesize": 50, "fields": "ip,port,title,update_time"}).json()  # fmt: skip
+    return [Hit(_pick(r, "ip"), _pick(r, "port"), _pick(r, "title"), _pick(r, "update_time")[:10])
+            for r in data.get("data") or [] if isinstance(r, dict)]  # fmt: skip
+
+
 def hunter_how(key: str, query: str) -> list[Hit]:
     today = date.today()
     data = net.get("https://api.hunter.how/search", params={
@@ -145,14 +160,17 @@ def urlscan(key: str, query: str) -> list[Hit]:
 
 
 ENGINES: dict[str, tuple[str, Callable[[str, str], list[Hit]]]] = {
+    "fofa": ("FOFA_KEY", fofa), "zoomeye": ("ZOOMEYE_API_KEY", zoomeye),
     "hunter_how": ("HUNTER_HOW_API_KEY", hunter_how), "netlas": ("NETLAS_API_KEY", netlas),
     "onyphe": ("ONYPHE_API_KEY", onyphe), "criminalip": ("CRIMINALIP_API_KEY", criminalip),
     "urlscan": ("URLSCAN_API_KEY", urlscan), "censys": ("CENSYS_API_TOKEN", censys),
 }  # fmt: skip
 # The query that asks an engine for everything it recorded on one address.
-HOST_QUERY = {"hunter_how": 'ip="{ip}"', "netlas": 'ip:"{ip}"', "onyphe": "category:datascan ip:{ip}",
-              "criminalip": "ip: {ip}"}  # fmt: skip
+HOST_QUERY = {"fofa": 'ip="{ip}"', "zoomeye": 'ip="{ip}"', "hunter_how": 'ip="{ip}"', "netlas": 'ip:"{ip}"',
+              "onyphe": "category:datascan ip:{ip}", "criminalip": "ip: {ip}"}  # fmt: skip
 SITES = {
+    "fofa": "https://en.fofa.info",
+    "zoomeye": "https://www.zoomeye.ai",
     "hunter_how": "https://hunter.how",
     "netlas": "https://app.netlas.io",
     "onyphe": "https://www.onyphe.io",

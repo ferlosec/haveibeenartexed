@@ -36,7 +36,7 @@ TIMEOUT = 20.0
 BUNDLED = Path(__file__).resolve().parent / "data" / "feed"
 SHODAN_CONSOLES = Path("shodan") / "consoles.csv"  # hosts your own Shodan key found: see shodan.py
 SCAN_TITLES = {
-    "hunter_how": "Hunter.how", "netlas": "Netlas", "onyphe": "ONYPHE",
+    "fofa": "FOFA", "zoomeye": "ZoomEye", "hunter_how": "Hunter.how", "netlas": "Netlas", "onyphe": "ONYPHE",
     "criminalip": "Criminal IP", "urlscan": "urlscan.io", "validin": "Validin", "censys": "Censys",
 }  # fmt: skip
 OTX_PAGES, OTX_PULSES, OTX_INDICATOR_PAGES = 5, 50, 10  # bounds, so one refresh stays small

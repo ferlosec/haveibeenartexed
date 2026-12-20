@@ -180,11 +180,11 @@ def test_a_marker_needs_a_word_boundary():
 def test_scan_engine_host_lookup_matches_titles(rules, monkeypatch, documentation_is_public):
     from haveibeenartexed import scans
 
-    monkeypatch.setenv("NETLAS_API_KEY", "k")
+    monkeypatch.setenv("FOFA_KEY", "k")
     seen = (date.today() - timedelta(days=1)).isoformat()
-    monkeypatch.setitem(scans.ENGINES, "netlas", ("NETLAS_API_KEY", lambda key, q: [
+    monkeypatch.setitem(scans.ENGINES, "fofa", ("FOFA_KEY", lambda key, q: [
         scans.Hit("203.0.113.120", "8787", "月落 — 自主渗透测试控制台", seen)]))  # fmt: skip
-    f = Engine(rules, only={"netlas"}).check(Target("ip", "203.0.113.120"))
+    f = Engine(rules, only={"fofa"}).check(Target("ip", "203.0.113.120"))
     assert f.verdict == "artex operator"
 
 
@@ -221,8 +221,8 @@ def test_neighbours_raise_a_lead_but_never_alone(rules, monkeypatch, documentati
 def test_no_key_note_only_when_nothing_can_look(rules, monkeypatch, documentation_is_public):
     f = Engine(rules, offline=True).check(Target("ip", "203.0.113.77"))
     assert f.notes == ["Not in any published ARTEX list. Live console checks need a scan-engine key "
-                       "(Shodan, Censys, Netlas, ONYPHE…): see option 6."]  # fmt: skip
-    monkeypatch.setenv("ONYPHE_API_KEY", "k")
+                       "(Shodan, Censys, FOFA, ZoomEye…): see option 6."]  # fmt: skip
+    monkeypatch.setenv("ZOOMEYE_API_KEY", "k")
     assert Engine(rules, offline=True).check(Target("ip", "203.0.113.77")).notes == []
 
 

@@ -144,7 +144,7 @@ Only `api.shodan.io` is called; Shodan web pages are never fetched.
 
 ### Your other scan engines
 
-`--update` runs the same markers through Censys, Hunter.how, Netlas, ONYPHE,
+`--update` runs the same markers through Censys, FOFA, ZoomEye, Hunter.how, Netlas, ONYPHE,
 Criminal IP and urlscan.io, and Validin passive DNS over the listed domains, for each key you have
 set. Hosts go into `~/.cache/haveibeenartexed/scans/consoles.csv` with the engine and dates, shown
 as `seen by your scans`; urlscan.io and Validin rows are context. How each engine is queried is in
