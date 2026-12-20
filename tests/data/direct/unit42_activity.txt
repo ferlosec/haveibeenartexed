@@ -1,0 +1,30 @@
+2026-10-30 (Friday): ARTEX Agentic AI Framework Used to Abuse Exposed APIs (documentation sample)
+
+REFERENCES:
+
+- https://x.com/example/status/1
+
+NOTES:
+
+- Content discovery with ffuf, then /bundle.js and runtime-config.json downloaded
+- 192.0.2.250 is mentioned here in the notes but this is not an indicator section
+
+INDICATORS:
+
+IP addresses assessed as ARTEX activity:
+
+- 192.0.2.240 (serves Basic realm="ARTEX" and a Sub2API gateway on TCP port 8080)
+- 192.0.2.241 (Monitor only - shared user agents with 192.0.2[.]240)
+
+Domains:
+
+gateway666[.](xyz|com) - Hosts AI/LLM gateway surface
+
+Canary/placeholder values:
+
+- precheck.not-a-user@example[.]invalid
+- zz-no-such-key-1a2b3c.html
+
+ADDITIONAL RESOURCES:
+
+https://www.example.com/blog/artex

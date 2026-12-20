@@ -1,0 +1,129 @@
+{
+ "query_status": "ok",
+ "data": [
+  {
+   "id": "1700001",
+   "ioc": "artex-c2.example.net",
+   "threat_type": "botnet_cc",
+   "ioc_type": "domain",
+   "malware": "unknown",
+   "malware_printable": "ARTEX",
+   "confidence_level": 100,
+   "first_seen": "2026-12-02 10:00:00 UTC",
+   "last_seen": "2026-12-16 08:00:00 UTC",
+   "reporter": "doc_reporter",
+   "reference": "",
+   "tags": [
+    "ARTEX",
+    "agentic"
+   ]
+  },
+  {
+   "id": "1700002",
+   "ioc": "5a1d3c0e9b7f2a4c6e8d0b1f3a5c7e9d2b4f6a8c0e1d3b5f7a9c2e4d6b8f0a1c",
+   "threat_type": "payload",
+   "ioc_type": "sha256_hash",
+   "malware": "unknown",
+   "malware_printable": "ARTEX",
+   "confidence_level": 75,
+   "first_seen": "2026-12-03 11:00:00 UTC",
+   "last_seen": null,
+   "reporter": "doc_reporter",
+   "tags": [
+    "artex"
+   ]
+  },
+  {
+   "id": "1700003",
+   "ioc": "0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+   "threat_type": "payload",
+   "ioc_type": "md5_hash",
+   "malware_printable": "ARTEX",
+   "confidence_level": 50,
+   "first_seen": "2026-12-03 11:00:00 UTC",
+   "reporter": "doc_reporter",
+   "tags": [
+    "ARTEX"
+   ]
+  },
+  {
+   "id": "1700004",
+   "ioc": "https://loader.example.org/stage2.bin",
+   "threat_type": "payload_delivery",
+   "ioc_type": "url",
+   "malware_printable": "ARTEX",
+   "confidence_level": 80,
+   "first_seen": "2026-12-04 09:00:00 UTC",
+   "reporter": "other_reporter",
+   "tags": [
+    "ARTEX"
+   ]
+  },
+  {
+   "id": "1700005",
+   "ioc": "192.0.2.201:8787",
+   "threat_type": "botnet_cc",
+   "ioc_type": "ip:port",
+   "malware_printable": "ARTEX",
+   "confidence_level": 90,
+   "first_seen": "2026-12-05 09:00:00 UTC",
+   "reporter": "doc_reporter",
+   "tags": [
+    "ARTEX"
+   ]
+  },
+  {
+   "id": "1700006",
+   "ioc": "weak-lead.example.net",
+   "threat_type": "botnet_cc",
+   "ioc_type": "domain",
+   "malware_printable": "ARTEX",
+   "confidence_level": 25,
+   "first_seen": "2026-12-05 09:00:00 UTC",
+   "reporter": "doc_reporter",
+   "tags": [
+    "ARTEX"
+   ]
+  },
+  {
+   "id": "1700007",
+   "ioc": "not-a-hash",
+   "threat_type": "payload",
+   "ioc_type": "sha256_hash",
+   "malware_printable": "ARTEX",
+   "confidence_level": 100,
+   "first_seen": "2026-12-05 09:00:00 UTC",
+   "reporter": "doc_reporter",
+   "tags": [
+    "ARTEX"
+   ]
+  },
+  {
+   "id": "1700008",
+   "ioc": "192.0.2.205:443",
+   "threat_type": "botnet_cc",
+   "ioc_type": "ip:port",
+   "malware_printable": "ARTEX",
+   "confidence_level": 75,
+   "first_seen": "2026-12-06 09:00:00 UTC",
+   "last_seen": "2026-12-15 09:00:00 UTC",
+   "reporter": "doc_reporter",
+   "tags": [
+    "ARTEX"
+   ]
+  },
+  {
+   "id": "1700009",
+   "ioc": "192.0.2.206:8080",
+   "threat_type": "botnet_cc",
+   "ioc_type": "ip:port",
+   "malware_printable": "ARTEX",
+   "confidence_level": 30,
+   "first_seen": "2026-12-06 09:00:00 UTC",
+   "reporter": "doc_reporter",
+   "tags": [
+    "ARTEX"
+   ]
+  }
+ ]
+}

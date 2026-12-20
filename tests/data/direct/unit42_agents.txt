@@ -1,0 +1,8 @@
+2026-12-15 (Tuesday): ARTEX use tied to an extortion brand (documentation sample)
+
+INDICATORS:
+
+ARTEX-related User-Agent Strings:
+
+Mozilla/5.0 (spa-api-recon)
+Mozilla/5.0 (artex-recon)

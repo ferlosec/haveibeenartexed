@@ -1,0 +1,30 @@
+{
+ "query_status": "ok",
+ "urlcount": 2,
+ "urls": [
+  {
+   "id": "3100001",
+   "urlhaus_reference": "https://urlhaus.abuse.ch/url/3100001/",
+   "url": "http://192.0.2.201/i1086/run.sh",
+   "url_status": "online",
+   "date_added": "2026-12-07 10:00:00 UTC",
+   "threat": "malware_download",
+   "reporter": "doc_reporter",
+   "tags": [
+    "ARTEX"
+   ]
+  },
+  {
+   "id": "3100002",
+   "urlhaus_reference": "https://urlhaus.abuse.ch/url/3100002/",
+   "url": "https://files.example.org/artex/agent.py",
+   "url_status": "offline",
+   "date_added": "2026-12-08 10:00:00 UTC",
+   "threat": "malware_download",
+   "reporter": "doc_reporter",
+   "tags": [
+    "ARTEX"
+   ]
+  }
+ ]
+}

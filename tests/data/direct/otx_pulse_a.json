@@ -1,0 +1,5 @@
+{"next": null, "results": [
+ {"indicator": "192.0.2.203", "type": "IPv4", "created": "2026-12-09T10:00:00", "title": "ARTEX console"},
+ {"indicator": "relay.example.net", "type": "hostname", "created": "2026-12-09T10:00:00"},
+ {"indicator": "someone@example.net", "type": "email", "created": "2026-12-09T10:00:00"}
+]}

@@ -1,0 +1,20 @@
+type,value,confidence,context,actor,source,source_url,reported,review_by,framework
+user_agent,norma/0.4,medium,WebFetch default of the norma SDK,ARTEX,Wiz Research,https://example.com/wiz,2026-10-01,2099-01-01,artex
+user_agent,artex-enrich/1.0,high,ARTEX enrichment worker,ARTEX,Wiz Research,https://example.com/wiz,2026-10-01,2099-01-01,artex
+user_agent,artex-canary-,high,ARTEX canary callbacks: artex-canary-<id>,ARTEX,Wiz Research,https://example.com/wiz,2026-10-01,2099-01-01,artex
+ipv4,198.18.0.5,high,ARTEX console host,Storm-0940,Microsoft,https://example.com/microsoft,2026-10-21,2099-01-01,artex
+ipv4,198.18.0.9,high,Old operator VPS,Storm-0940,Microsoft,https://example.com/microsoft,2025-01-01,2025-06-01,artex
+ipv4,198.18.0.7,medium,Seen in password spray,Storm-0940,Microsoft,https://example.com/microsoft,2026-10-21,2099-01-01,artex
+ipv4,198.18.8.0/24,medium,Operator hosting range,Storm-0940,Microsoft,https://example.com/microsoft,2026-10-21,2099-01-01,artex
+domain,dnslog.cn,low,Out-of-band DNS service the agents use for blind checks,,Wiz Research,https://example.com/wiz,2026-10-01,2099-01-01,artex
+domain,c2.example.net,high,ARTEX callback domain,,Microsoft,https://example.com/microsoft,2026-10-21,2099-01-01,artex pentagi
+uri_string,/artex/api/v1/,medium,ARTEX console API path,,ThreatDefence,https://example.com/td,2026-11-01,2099-01-01,artex
+http_header,X-Artex-Run,high,Run id header the agents send,,ThreatDefence,https://example.com/td,2026-11-01,2099-01-01,artex
+favicon_mmh3,-576220750,high,ARTEX console favicon,,ThreatDefence,https://example.com/td,2026-11-01,2099-01-01,artex
+port,8787,medium,ARTEX console default,,ThreatDefence,https://example.com/td,2026-11-01,2099-01-01,artex
+port,8788,medium,ARTEX traffic proxy default,,ThreatDefence,https://example.com/td,2026-11-01,2099-01-01,artex
+sha256,aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,high,ARTEX agent build,,ThreatDefence,https://example.com/td,2026-11-01,2099-01-01,artex
+ipv4,198.18.0.66,high,Not an ARTEX row,,Someone,https://example.com/x,2026-11-01,2099-01-01,pentagi
+user_agent,artex-audit/1.0,high,AWS intrusion UA,ARTEX operators,Datadog Security Labs,https://example.com/datadog,2026-10-27,2099-01-01,artex
+user_agent,ARTEX-worker/1.0,high,AWS intrusion UA,ARTEX operators,Datadog Security Labs,https://example.com/datadog,2026-10-27,2099-01-01,artex
+user_agent,artex-i21861-canary,high,AWS intrusion UA,ARTEX operators,Datadog Security Labs,https://example.com/datadog,2026-10-27,2099-01-01,artex

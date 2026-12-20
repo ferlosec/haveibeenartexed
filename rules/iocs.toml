@@ -1,0 +1,387 @@
+# HaveIBeenArtexed local rules.
+#
+# The main indicator lists are the upstream feeds, downloaded and cached automatically (see
+# docs/rules.md). This file holds local additions the feeds lack (NemesIIS markers, payload paths,
+# heuristics), false-positive guards, and overrides: a local [[ip]] or [[ua]] entry wins over the
+# feeds for the same value, and [[suppress]] silences a value everywhere.
+#
+# Every entry names where it came from and when it was added. IOCs go stale fast:
+# review anything older than 30 days, and drop what no longer holds.
+#
+# verified = false means the entry came from secondary reporting and has not yet been
+# checked against the primary write-up. Do not ship a release with unverified entries
+# that can raise a verdict above "possible".
+
+[meta]
+updated = "2026-12-18"
+cve = "CVE-2026-142748"   # NemesIIS. TODO: confirm the CVE id against the vendor advisory.
+
+# ---------------------------------------------------------------- IIS log markers
+[[log_marker]]
+pattern = "NEMESIIS-"
+weight = "strong"
+source = "Kaseya ThreatDown"
+added = "2026-12-18"
+verified = false
+
+[[log_marker]]
+pattern = "NEMESIIS-END"
+weight = "strong"
+source = "Kaseya ThreatDown"
+added = "2026-12-18"
+verified = false
+
+[[log_marker]]
+pattern = "ENDNMSS"
+weight = "strong"
+source = "Kaseya ThreatDown"
+added = "2026-12-18"
+verified = false
+
+[[log_marker]]
+pattern = "NEMESIISEND"
+weight = "strong"
+source = "Kaseya ThreatDown"
+added = "2026-12-18"
+verified = false
+
+[[log_marker]]
+pattern = "NEMESIIS_OK"
+weight = "strong"
+source = "Kaseya ThreatDown"
+added = "2026-12-18"
+verified = false
+
+[[log_marker]]
+pattern = "NMSXMARK"
+weight = "strong"
+source = "Kaseya ThreatDown"
+added = "2026-12-18"
+verified = false
+
+[[log_header]]
+name = "X-P"
+meaning = "Base64-encoded .NET assembly delivered to the injected loader"
+weight = "strong"
+source = "Kaseya ThreatDown"
+added = "2026-12-18"
+verified = false
+
+# ---------------------------------------------------------------- files (inside mode)
+[[file]]
+glob = "inetpub/wwwroot/**/inject_memshell.aspx"
+meaning = "memory web shell"
+weight = "strong"
+source = "Kaseya ThreatDown"
+added = "2026-12-18"
+verified = false
+
+[[file]]
+regex = '(?i)\\w[0-9a-f]{8}\.aspx$'
+meaning = "web shell written by certutil -decode s.b64"
+weight = "strong"
+source = "Kaseya ThreatDown"
+added = "2026-12-18"
+verified = false
+
+[[file]]
+regex = '(?i)\.q7x$'
+meaning = "unusual extension seen next to web shells"
+weight = "medium"
+source = "secondary reporting"
+added = "2026-12-18"
+verified = false
+
+[[file]]
+path = "C:/ProgramData/netsvc/"
+meaning = "coin miner"
+weight = "strong"
+source = "Kaseya ThreatDown"
+added = "2026-12-18"
+verified = false
+
+[[file]]
+path = "C:/ProgramData/WinHost/winhost.exe"
+meaning = "implant"
+weight = "strong"
+source = "Kaseya ThreatDown"
+added = "2026-12-18"
+verified = false
+
+[[file]]
+path = "C:/Users/Public/Music/6666.msi"
+meaning = "payload"
+weight = "strong"
+source = "Cynet"
+added = "2026-12-18"
+verified = false
+
+[[file]]
+path = "C:/Users/Public/Music/sspicli.dll"
+meaning = "payload (DLL side-loading)"
+weight = "strong"
+source = "Cynet"
+added = "2026-12-18"
+verified = false
+
+[[file]]
+path = "C:/ProgramData/winsvc.exe"
+meaning = "ARTEX tooling"
+weight = "strong"
+source = "Cynet"
+added = "2026-12-18"
+verified = false
+
+[[file]]
+glob = "**/ARTEX-P5-avkiller_2d.zip"
+meaning = "ARTEX AV-killer bundle"
+weight = "strong"
+source = "Cynet"
+added = "2026-12-18"
+verified = false
+
+[[file]]
+regex = '(?i)\.rox$'
+meaning = "Mallox ransomware encrypted file"
+weight = "strong"
+source = "secondary reporting"
+added = "2026-12-18"
+verified = false
+
+# ---------------------------------------------------------------- user agents
+# A user agent only proves the request carried the name. On its own it is "possible".
+[[user_agent]]
+pattern = "ARTEX"
+framework = "ARTEX"
+source = "Elastic detection rule"  # check its licence before copying rule text
+added = "2026-12-18"
+verified = false
+
+[[user_agent]]
+pattern = "AntiFox"
+framework = "AntiFox (ARTEX fork)"
+source = "Elastic detection rule"
+added = "2026-12-18"
+verified = false
+
+[[user_agent]]
+pattern = "ScopeWeaver"
+framework = "ScopeWeaver (ARTEX fork)"
+source = "Elastic detection rule"
+added = "2026-12-18"
+verified = false
+
+[[user_agent]]
+pattern = "CyberStrikeAI"
+framework = "CyberStrikeAI"
+source = "Elastic detection rule"
+added = "2026-12-18"
+verified = false
+
+[[user_agent]]
+pattern = "HexStrike"
+framework = "HexStrike"
+source = "Elastic detection rule"
+added = "2026-12-18"
+verified = false
+
+# ---------------------------------------------------------------- IPs and ranges
+[[ip]]
+value = "103.96.1.40"
+meaning = "NemesIIS exploitation source (inbound to w3wp.exe)"
+weight = "strong"
+source = "Kaseya ThreatDown"
+added = "2026-12-18"
+verified = false
+
+[[range]]
+cidr = "38.11.221.0/24"
+meaning = "PEG TECH block, 111 ARTEX hosts"
+weight = "context"
+source = "SOCRadar"
+added = "2026-12-18"
+verified = false
+
+[[range]]
+cidr = "38.11.173.0/24"
+meaning = "PEG TECH block, 102 ARTEX hosts"
+weight = "context"
+source = "SOCRadar"
+added = "2026-12-18"
+verified = false
+
+# ---------------------------------------------------------------- console fingerprints
+[console]
+ports = [8787, 8788, 8790]    # console, traffic proxy, Sub2API gateway; weak on their own
+second_port_title = "Sub2API"  # "Sub2API – AI API Gateway", strong
+page_title = ""                # TODO: from the Censys detection query
+favicon = ""                   # TODO: the console favicon fingerprint, as Shodan records it
+certificate = ""               # TODO: the self-signed cert reused on 202 hosts (SOCRadar)
+censys_labels = ["ARTEX", "ScopeWeaver"]
+# Console API routes. Used only by the console fingerprint check, on page HTML a scanner recorded,
+# never in log triage: legitimate apps have routes with the same names.
+api_paths = ["/exploration/findings", "/exploration/graph", "/exploration/intents", "/llm/profiles", "/llm/pool",
+             "/intercept"]
+api_paths_source = "https://threatdefence.com/article/artex-agentic-attack-framework-detection-hunting"
+source = "Censys, SOCRadar"
+added = "2026-12-18"
+verified = false
+
+# ---------------------------------------------------------------- offensive tooling
+# Scanners and HTTP libraries that agent frameworks drive. Weak alone: admins and
+# researchers use them too. They count when they stack with timing or markers.
+[tooling]
+user_agents = [
+  "nuclei", "sqlmap", "ffuf", "gobuster", "feroxbuster", "dirsearch", "nikto", "httpx",
+  "katana", "wpscan", "masscan", "zgrab", "python-requests", "python-httpx", "aiohttp",
+  "Go-http-client", "curl/", "Wget/", "libwww-perl", "okhttp", "node-fetch", "axios/",
+  "HeadlessChrome", "Playwright", "puppeteer",
+]
+added = "2026-12-18"
+
+# ---------------------------------------------------------------- intel keywords
+# Pulse, tag or label text that ties an indicator to this activity.
+[keywords]
+strong = ["ARTEX", "ScopeWeaver", "AntiFox"]
+related = ["NemesIIS", "CVE-2026-142748", "CyberStrikeAI", "HexStrike", "Sub2API", "Mallox", "PEG TECH"]
+added = "2026-12-18"
+
+# ---------------------------------------------------------------- ransom notes
+[[ransom_note]]
+name = "HOW TO BACK FILES.txt"
+family = "Mallox"
+source = "secondary reporting"
+added = "2026-12-18"
+verified = false
+
+# ---------------------------------------------------------------- user-agent patterns
+# Regular expressions for user agents the feed's exact values miss. Weak ones need a second signal.
+[[ua_regex]]
+pattern = '(?i)artex-.*?/1\.'
+weight = "medium"
+meaning = "an artex-<tool>/1.x agent user agent"
+source = "local rules"
+added = "2026-12-18"
+
+[[ua_regex]]
+pattern = '(?i)-probe-i\d+'
+weight = "weak"
+meaning = "a -probe-i<number> agent user agent"
+source = "local rules"
+added = "2026-12-18"
+
+[[ua_regex]]
+pattern = '(?i)authorized[-_ ]?(pentest|security|research|testing|recon|audit)'
+weight = "weak"
+meaning = "claims to be an authorised test, as agent user agents often do"
+source = "local rules"
+added = "2026-12-18"
+
+# ---------------------------------------------------------------- caveats
+# Shown next to any hit on the value, so nobody over-reads it.
+[[caveat]]
+value = "norma/0.4"
+text = "default UA of the norma SDK; other norma-based agents send it too"
+
+# ---------------------------------------------------------------- request paths and logins
+# Matched against request paths in log triage. match is prefix, exact or contains.
+[[request]]
+value = "/artex_no_such_zzz_"
+match = "prefix"
+weight = "strong"
+meaning = "ARTEX agent probe for a path that cannot exist"
+source = "Terrace Networks"
+source_url = "https://www.terracenetworks.com/blog/2026-11-23-artex-agent-traffic-indicators/"
+added = "2026-12-18"
+verified = false
+
+[[request]]
+value = "/artex-probe-"
+match = "prefix"
+weight = "strong"
+meaning = "ARTEX agent probe path"
+source = "Terrace Networks"
+source_url = "https://www.terracenetworks.com/blog/2026-11-23-artex-agent-traffic-indicators/"
+added = "2026-12-18"
+verified = false
+
+[[request]]
+value = "/artexNullAction9191.action"
+match = "exact"
+weight = "strong"
+meaning = "ARTEX agent Struts probe"
+source = "Terrace Networks"
+source_url = "https://www.terracenetworks.com/blog/2026-11-23-artex-agent-traffic-indicators/"
+added = "2026-12-18"
+verified = false
+
+# Login names, matched as prefixes against the username field of IIS logs.
+[[login]]
+value = "ZZZ_no_such_user_"
+weight = "strong"
+meaning = "ARTEX agent login probe with a user that cannot exist"
+source = "Terrace Networks"
+source_url = "https://www.terracenetworks.com/blog/2026-11-23-artex-agent-traffic-indicators/"
+added = "2026-12-18"
+verified = false
+
+# ---------------------------------------------------------------- string markers
+# Strings ARTEX agents write into requests and data. Matched in request paths and query strings.
+[[string_marker]]
+value = "artex_test_"
+weight = "strong"
+meaning = "ARTEX agent test marker"
+source = "Terrace Networks"
+source_url = "https://www.terracenetworks.com/blog/2026-11-23-artex-agent-traffic-indicators/"
+added = "2026-12-18"
+verified = false
+
+[[string_marker]]
+value = "artex_backdoor"
+weight = "strong"
+meaning = "ARTEX agent backdoor marker"
+source = "Terrace Networks"
+source_url = "https://www.terracenetworks.com/blog/2026-11-23-artex-agent-traffic-indicators/"
+added = "2026-12-18"
+verified = false
+
+[[string_marker]]
+value = "artex_session_"
+weight = "strong"
+meaning = "ARTEX agent session marker"
+source = "Terrace Networks"
+source_url = "https://www.terracenetworks.com/blog/2026-11-23-artex-agent-traffic-indicators/"
+added = "2026-12-18"
+verified = false
+
+# ---------------------------------------------------------------- user agents
+[[ua]]
+value = "ARTEX-CredHunter/2.0"
+weight = "medium"
+meaning = "luojiaping/ARTEX fork; API-key theft against LLM providers; thinly sourced"
+source = "andpalmier"
+source_url = "https://andpalmier.com/posts/artex-source-behind-iocs/"
+added = "2026-12-18"
+verified = false
+
+# ---------------------------------------------------------------- false-positive guards
+# Weak at most and never decide a verdict alone, whatever a feed says about them.
+[guards]
+generic_user_agents = ["go-http-client", "python-requests", "python-urllib", "curl/", "boto3", "aws-cli",
+                       "wget/", "python-httpx", "aiohttp", "okhttp", "node-fetch", "axios/", "libwww-perl"]
+
+# ---------------------------------------------------------------- suppressions
+# Silence a false positive by value, from the feeds or from these rules. For a user agent, a
+# suppressed value matches anywhere in the string, case ignored.
+[[suppress]]
+value = "ArtexeAtlasBot"
+reason = "an unrelated web crawler whose name starts like ARTEX"
+source_url = "https://www.terracenetworks.com/blog/2026-11-23-artex-agent-traffic-indicators/"
+added = "2026-12-18"
+
+# More, for example:
+#
+# [[suppress]]
+# value = "203.0.113.9"
+# reason = "our own scanner"
+# added = "2026-12-18"

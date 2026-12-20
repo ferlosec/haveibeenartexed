@@ -1,0 +1,3 @@
+address,port,framework,matched_on,page_title,asn,country,last_seen,honeypot
+198.18.0.80,8787,artex,page title,ARTEX,AS64500,US,2025-03-01,
+198.18.0.81,8787,hermes,page title,Hermes,AS64500,US,2025-03-01,

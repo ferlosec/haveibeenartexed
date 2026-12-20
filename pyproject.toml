@@ -1,0 +1,59 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "haveibeenartexed"
+description = "HaveIBeenArtexed: ARTEX infrastructure and activity checker. Read-only and passive."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Benjamin Ferlauto" }]
+keywords = ["threat-intelligence", "iis", "nginx", "apache", "artex", "ioc", "dfir", "incident-response", "blue-team"]
+classifiers = [
+  "Development Status :: 2 - Pre-Alpha",
+  "Environment :: Console",
+  "Intended Audience :: Information Technology",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Topic :: Security",
+]
+dependencies = ["requests>=2.31", "rich>=13.7"]
+dynamic = ["version"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[project.scripts]
+haveibeenartexed = "haveibeenartexed.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/ferlosec/haveibeenartexed"
+Issues = "https://github.com/ferlosec/haveibeenartexed/issues"
+Changelog = "https://github.com/ferlosec/haveibeenartexed/blob/main/CHANGELOG.md"
+
+[tool.hatch.version]
+path = "src/haveibeenartexed/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/haveibeenartexed"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"rules/iocs.toml" = "haveibeenartexed/data/iocs.toml"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 120
+src = ["src"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "S"]
+ignore = ["S101"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["E501", "S"]
+"scripts/*" = ["E501"]
