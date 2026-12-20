@@ -216,7 +216,6 @@ indicator one confidence level; the same reporter seen through two feeds does no
 | Source | Provides | Key | Licence | Refresh |
 |---|---|---|---|---|
 | [Shodan](https://www.shodan.io) | IPs, consoles | `SHODAN_API_KEY` | Shodan terms, your account | per lookup |
-| [Censys](https://search.censys.io) | IPs, consoles | `CENSYS_API_ID + CENSYS_API_SECRET (or CENSYS_API_TOKEN)` | Censys terms, your account | per lookup |
 | [Shodan InternetDB](https://internetdb.shodan.io) | IPs, context | none | Shodan terms | per lookup |
 | [GreyNoise Community](https://viz.greynoise.io) | IPs, context | `GREYNOISE_API_KEY (optional)` | GreyNoise terms | per lookup |
 | [AbuseIPDB](https://www.abuseipdb.com) | IPs, context | `ABUSEIPDB_API_KEY` | AbuseIPDB terms, your account | per lookup |
@@ -232,16 +231,17 @@ indicator one confidence level; the same reporter seen through two feeds does no
 | [Validin](https://www.validin.com) | domains, consoles | `VALIDIN_API_KEY` | Validin terms, your account | per lookup |
 | [IPinfo](https://ipinfo.io) | IPs, context | `IPINFO_TOKEN (optional)` | IPinfo terms | per lookup |
 
-**Scan engines**: searched for ARTEX consoles with `--update --scans`, with your keys.
+**Scan engines**: asked about each IP you check, and searched for ARTEX consoles on `--update`, with your keys.
 
 | Source | Provides | Key | Licence | Refresh |
 |---|---|---|---|---|
-| [FOFA](https://en.fofa.info) | consoles | `FOFA_KEY` | FOFA terms, your account | with --update --scans |
-| [ZoomEye](https://www.zoomeye.ai) | consoles | `ZOOMEYE_API_KEY` | ZoomEye terms, your account | with --update --scans |
-| [Hunter.how](https://hunter.how) | consoles | `HUNTER_HOW_API_KEY` | Hunter.how terms, your account | with --update --scans |
-| [Netlas](https://netlas.io) | consoles | `NETLAS_API_KEY` | Netlas terms, your account | with --update --scans |
-| [ONYPHE](https://www.onyphe.io) | consoles | `ONYPHE_API_KEY` | ONYPHE terms, your account | with --update --scans |
-| [Criminal IP](https://www.criminalip.io) | consoles | `CRIMINALIP_API_KEY` | Criminal IP terms, your account | with --update --scans |
+| [Censys](https://search.censys.io) | IPs, consoles | `CENSYS_API_ID + CENSYS_API_SECRET (or CENSYS_API_TOKEN)` | Censys terms, your account | per lookup and --update |
+| [FOFA](https://en.fofa.info) | IPs, consoles | `FOFA_KEY` | FOFA terms, your account | per lookup and --update |
+| [ZoomEye](https://www.zoomeye.ai) | IPs, consoles | `ZOOMEYE_API_KEY` | ZoomEye terms, your account | per lookup and --update |
+| [Hunter.how](https://hunter.how) | IPs, consoles | `HUNTER_HOW_API_KEY` | Hunter.how terms, your account | per lookup and --update |
+| [Netlas](https://netlas.io) | IPs, consoles | `NETLAS_API_KEY` | Netlas terms, your account | per lookup and --update |
+| [ONYPHE](https://www.onyphe.io) | IPs, consoles | `ONYPHE_API_KEY` | ONYPHE terms, your account | per lookup and --update |
+| [Criminal IP](https://www.criminalip.io) | IPs, consoles | `CRIMINALIP_API_KEY` | Criminal IP terms, your account | per lookup and --update |
 
 **Reference lists**: context only, never an ARTEX verdict.
 
@@ -277,7 +277,7 @@ ARTEX consoles. Option 6 shows which are set and where to get the rest.
 | `HYBRID_ANALYSIS_API_KEY`, `TRIAGE_API_KEY` | sandbox families and tags for hashes | [hybrid-analysis.com](https://www.hybrid-analysis.com/signup), [tria.ge](https://tria.ge/signup) |
 | `PULSEDIVE_API_KEY` | Pulsedive threats and risk | [pulsedive.com](https://pulsedive.com/register) |
 | `URLSCAN_API_KEY`, `VALIDIN_API_KEY` | page captures and passive DNS, as context | [urlscan.io](https://urlscan.io/user/signup), [validin.com](https://app.validin.com/signup) |
-| `FOFA_KEY`, `ZOOMEYE_API_KEY`, `HUNTER_HOW_API_KEY`, `NETLAS_API_KEY`, `ONYPHE_API_KEY`, `CRIMINALIP_API_KEY` | console searches with `--update --scans` | see [docs/sources.md](docs/sources.md#api-keys) |
+| `FOFA_KEY`, `ZOOMEYE_API_KEY`, `HUNTER_HOW_API_KEY`, `NETLAS_API_KEY`, `ONYPHE_API_KEY`, `CRIMINALIP_API_KEY` | live console checks per IP, and console searches on `--update` | see [docs/sources.md](docs/sources.md#api-keys) |
 | `IPINFO_TOKEN`, `ABUSEIPDB_API_KEY`, `GREYNOISE_API_KEY`, `SPUR_TOKEN` | network context: ASN, hosting, VPN, abuse reports | see [docs/sources.md](docs/sources.md#api-keys) |
 | `GITHUB_TOKEN` | a higher GitHub API limit for the vendor repositories | optional |
 

@@ -1,0 +1,29 @@
+{
+  "ip_str": "203.0.113.108",
+  "asn": "AS64500",
+  "org": "Example Hosting",
+  "ports": [
+    443
+  ],
+  "data": [
+    {
+      "port": 443,
+      "timestamp": "{scanned}",
+      "http": {
+        "title": "Welcome",
+        "html": ""
+      },
+      "data": "HTTP/1.1 200 OK\r\nServer: nginx\r\nContent-Type: text/html\r\n\r\n",
+      "ssl": {
+        "cert": {
+          "subject": {
+            "CN": "artex.local"
+          },
+          "fingerprint": {
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+          }
+        }
+      }
+    }
+  ]
+}

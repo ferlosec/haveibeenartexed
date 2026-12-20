@@ -29,6 +29,18 @@ KINDS = {"ipv4": "address", "ipv6": "address", "domain": "domain", "url": "URL",
          "sha1": "file hash", "sha256": "file hash"}  # fmt: skip
 
 
+def console_weight(row: dict[str, str], index) -> str:  # noqa: ANN001
+    """A listed console's weight: its source's confidence, raised to strong when the title the source
+    recorded carries a strong console marker (a published title, as Shodan saw it)."""
+    from .. import fingerprints
+
+    level = (row.get("confidence") or "high").lower()
+    title = row.get("page_title") or ""
+    if title and any(fp.strong and fingerprints.matches(fp, {"title": title}) for fp in index.markers):
+        level = "high"
+    return {"high": "strong", "medium": "medium"}.get(level, "weak")
+
+
 def console_signal(row: dict[str, str], index) -> Signal:  # noqa: ANN001
     """What a console-list row says about an address, by how recent it is and whether it is a honeypot."""
     proxy = row.get("kind") == "proxy"
@@ -48,7 +60,15 @@ def console_signal(row: dict[str, str], index) -> Signal:  # noqa: ANN001
                       f"{what} seen on {seen}, but the listed console is flagged as a honeypot", credit,
                       short="listed console is flagged as a honeypot", evidence=evidence)  # fmt: skip
     if index.recent(seen):
+        weight = console_weight(row, index)
+        if row.get("tier"):
+            evidence["confidence"] = row["tier"]
         short = f"{what} seen on this IP on {seen} (matched on {matched}, {credit})"
+        if weight != "strong":
+            return Signal("console list: recent", weight, "infrastructure",
+                          f"{short}. Listed at {row.get('tier') or row.get('confidence')} confidence: a title-only "
+                          "or second-hand match, so it needs another signal", credit, short=short,
+                          evidence=evidence)  # fmt: skip
         return Signal("console list: recent", "strong", "infrastructure",
                       f"{short}. Seen within {CONSOLE_DAYS} days: this address runs ARTEX. On its own it is not "
                       "proof that it attacked you", credit, short=short, evidence=evidence)  # fmt: skip

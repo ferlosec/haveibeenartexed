@@ -1,0 +1,19 @@
+{
+  "ip_str": "203.0.113.109",
+  "asn": "AS64500",
+  "org": "Example Hosting",
+  "ports": [
+    8787
+  ],
+  "data": [
+    {
+      "port": 8787,
+      "timestamp": "{scanned}",
+      "http": {
+        "title": "Welcome to nginx!",
+        "html": "<h1>Welcome to nginx!</h1><p>If you see this page, the nginx web server is successfully installed.</p>"
+      },
+      "data": "HTTP/1.1 200 OK\r\nServer: nginx\r\nContent-Type: text/html\r\n\r\n"
+    }
+  ]
+}

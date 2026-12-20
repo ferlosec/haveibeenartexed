@@ -1,0 +1,19 @@
+{
+  "ip_str": "203.0.113.106",
+  "asn": "AS64500",
+  "org": "Example Hosting",
+  "ports": [
+    8080
+  ],
+  "data": [
+    {
+      "port": 8080,
+      "timestamp": "{scanned}",
+      "http": {
+        "title": "401 Authorization Required",
+        "html": ""
+      },
+      "data": "HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"ARTEX\"\r\nContent-Length: 0\r\n\r\n"
+    }
+  ]
+}

@@ -1,11 +1,14 @@
 {
   "source": "https://github.com/CipherCortex/artex-iocs",
-  "fetched_at": "2026-12-20T07:39:36+00:00",
+  "fetched_at": "2026-12-20T12:29:00+00:00",
   "commit": "8185dc80a038e57a619e43b982e73845415bc0b1",
   "upstream_date": "2026-12-19",
   "files": {
     "iocs.csv": {
       "etag": "W/\"23148b5c48d62af37210440902f85beb2006183caefc93f8cadb97d9e1075217\""
+    },
+    "HOSTS.md": {
+      "etag": "W/\"ec917c4e99ed2d9b1bb820bedaf860f097c4caad781b57e42963ba94d8e13c8b\""
     }
   },
   "commit_stamp": {
@@ -28,9 +31,10 @@
     "url": 3,
     "uri_string": 5,
     "user_agent": 62,
-    "console": 3804
+    "console": 3663
   },
   "dropped": {
+    "reported host, no console seen (an IP indicator)": 141,
     "type asn not used": 1,
     "unconfirmed lead (suspected)": 271,
     "type detection_name not used": 1,

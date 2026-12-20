@@ -5,8 +5,11 @@ downloaded with that source) through the official Shodan search API and merges t
 local list (~/.cache/haveibeenartexed/shodan/consoles.csv), with what matched and the date. The
 list is labelled "seen by your Shodan" on every hit.
 
-Never scrapes: only api.shodan.io with your key, one query a second, first page only. Every query
-uses query credits, and the favicon, title and HTML filters may need a paid plan.
+Never scrapes: only api.shodan.io with your key, one request a second. Each query pages through its
+results (100 a page) until they end or the key's plan stops it: every page after the first costs a
+query credit, and the favicon, title and HTML filters may need a paid plan. Answers are cached for a
+day, so a second update the same day costs nothing. Markers learned from other sources (CipherCortex
+titles and certificates) are translated into Shodan syntax and run too.
 """
 
 from __future__ import annotations
@@ -43,12 +46,21 @@ def key() -> str | None:
     return config.key("SHODAN_API_KEY")
 
 
+MAX_PAGES = 100  # 10,000 results a query: far past any plan's limit, so the plan decides
+
+
 def queries() -> list[dict[str, str]]:
-    """The published queries, from the ThreatDefence copy (cached, or the snapshot in the package)."""
+    """The published queries from the ThreatDefence copy, plus the other markers in Shodan syntax."""
+    from . import fingerprints
+
     found = feed.folder_for(registry.get("threatdefence"))
     if not found:
         raise parsers.FeedError("no copy of the ThreatDefence source yet: run --update first")
-    return parsers.shodan_queries(found[0])
+    out = parsers.shodan_queries(found[0])
+    for fp in fingerprints.load():
+        if not fp.query and (q := fingerprints.translate("shodan", fp)):
+            out.append({"matched_on": fp.matched_on, "query": q, "marker": fp.text})
+    return out
 
 
 def _host(match: dict, matched_on: str, today: str) -> dict[str, str]:
@@ -63,6 +75,11 @@ def _host(match: dict, matched_on: str, today: str) -> dict[str, str]:
 
 
 def refresh(*, sleep=time.sleep, timeout: float = feed.TIMEOUT) -> Refresh:  # noqa: ANN001
+    with net.lookups():
+        return _refresh(sleep, timeout)
+
+
+def _refresh(sleep, timeout: float) -> Refresh:  # noqa: ANN001
     result = Refresh()
     token = key()
     if not token:
@@ -78,18 +95,33 @@ def refresh(*, sleep=time.sleep, timeout: float = feed.TIMEOUT) -> Refresh:  # n
     path = feed.cache() / feed.SHODAN_CONSOLES
     known = {(r["address"], r["port"]): r for r in feed._read_csv(path)}
     before = {a for a, _ in known}
+    stop = False
     for n, q in enumerate(wanted):
-        if n:
-            sleep(PAUSE)
-        try:
-            data = net.get(SEARCH, params={"key": token, "query": q["query"], "minify": "true"}, timeout=timeout).json()
-        except net.SourceError as error:
-            result.problems.append(f"{q['matched_on']}: {error}")
-            if "key rejected" in str(error):  # 401 or 403: a bad key, or a plan without these filters
+        if stop:
+            break
+        matches, page, failed = [], 1, False
+        while page <= MAX_PAGES:
+            if n or page > 1:
+                sleep(PAUSE)
+            params = {"key": token, "query": q["query"], "minify": "false", "page": page}
+            try:
+                data = net.get(SEARCH, params=params, timeout=timeout).json()
+            except net.SourceError as error:
+                if page == 1:
+                    failed = True
+                    result.problems.append(f"{q['matched_on']}: {error}")
+                    stop = "key rejected" in str(error)  # 401 or 403: a bad key, or a plan without these filters
+                # a later page refused is the plan's limit: keep what came back
                 break
+            got = data.get("matches") or []
+            matches += got
+            if not got or page * 100 >= int(data.get("total") or 0):
+                break
+            page += 1
+        if failed:
             continue
         result.ran += 1
-        for match in data.get("matches") or []:
+        for match in matches:
             host = _host(match, q["matched_on"], today)
             if not host["address"]:
                 continue
@@ -97,7 +129,7 @@ def refresh(*, sleep=time.sleep, timeout: float = feed.TIMEOUT) -> Refresh:  # n
             old = known.get((host["address"], host["port"]))
             if old:
                 host["first_added"] = old.get("first_added") or today
-            if not old or old.get("last_seen", "") <= host["last_seen"]:
+            if not old or old.get("last_seen", "") < host["last_seen"]:  # same date: the first marker stays
                 known[(host["address"], host["port"])] = host
     result.new = len({a for a, _ in known} - before)
     if result.ran:

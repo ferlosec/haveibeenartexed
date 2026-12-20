@@ -1,6 +1,34 @@
 # Changelog
 
-## 0.3.0 (2026-12-20)
+## 0.2.1 (2026-12-20)
+
+Console detection from source markers, CipherCortex HOSTS.md, neighbour context.
+
+### Console detection
+
+- **Console markers are built from the sources on every update**, never kept in the code: the
+  positive terms of ThreatDefence's published ARTEX Shodan queries (page title, page HTML, favicon
+  hash, basic-auth realm, response header, certificate name), new console titles from CipherCortex
+  `HOSTS.md`, and CipherCortex certificate rows about the ARTEX panel. The empty `page_title` and
+  `favicon` rules are gone. The marker list is in docs/detection.md, generated from the sources.
+- **Every service a scanner returns is matched against them**: Shodan and Censys host records, and
+  FOFA, ZoomEye, Hunter.how, Netlas, ONYPHE and Criminal IP asked about the address. A page title,
+  HTML or favicon marker on a scan from the last 30 days is ARTEX OPERATOR, shown with the scan date,
+  port, marker and source. Auth realm, header and certificate markers are medium (probable). An
+  address serving a live console that no list had yet, such as a host titled
+  "ARTEX — 自主渗透测试控制台", now reads ARTEX OPERATOR instead of NO ARTEX SIGNAL.
+- A console port with another page recorded on it (a default nginx page on 8787) is context, not a
+  weak signal.
+- **CipherCortex HOSTS.md** is read: each host is a console with the table's confidence
+  (`pivot-high` high, `pivot-medium` medium, `reported-*` the reported level), raised to strong when
+  its recorded title carries a published marker. Hosts reported but never seen serving a console
+  stay IP indicators.
+- **Neighbour context**: an IP in the same /24 and ASN as known consoles says so. Context only; it
+  raises a verdict one level only next to another ARTEX signal.
+- When no list has an IP and no live-check key is set, the result says so and points to option 6.
+- **`--update` runs the console searches** of every scan engine with a key: Shodan pages through
+  each published query as far as the plan allows, and Censys joins the other engines. `--shodan` and
+  `--scans` are still accepted. `-v` prints the marker counts by type.
 
 ### Sources
 
@@ -22,9 +50,8 @@
 - **New per-value lookups**, each with your own key: VirusTotal, Hybrid Analysis, Triage,
   YARAify, Pulsedive, urlscan.io, Validin and IPinfo. Detections, scores and risk ratings are
   context; only a label, family, tag or YARA rule naming ARTEX or a fork counts.
-- **`--update --scans`** (or `y` after option 7) searches FOFA, ZoomEye, Hunter.how, Netlas,
-  ONYPHE, Criminal IP, urlscan.io and Validin for ARTEX consoles, using the published console
-  fingerprints written in each engine's syntax. Hosts join the console list as
+- **Console searches** of FOFA, ZoomEye, Hunter.how, Netlas, ONYPHE, Criminal IP, urlscan.io and
+  Validin, using the console markers written in each engine's syntax. Hosts join the console list as
   `seen by your scans`; urlscan.io and Validin rows are context.
 - Online answers are cached for 24 hours and requests are spaced to each API's free tier.
 - **`--online-lookups`**: log triage and the server check now use the local indicators only

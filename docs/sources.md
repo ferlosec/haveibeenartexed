@@ -112,17 +112,22 @@ as a whole word, counts. Fork names are those the sources themselves name (see
 
 ## Scan engines
 
-`haveibeenartexed --update --scans`, or `y` at the prompt after option 7, searches each scan engine
-you have a key for, for ARTEX consoles. The fingerprints are the published ARTEX Shodan queries in
-ThreatDefence's `exposure/shodan-queries.csv`, plus `page_title` and `certificate` from the local
-rules when set. Only the positive terms are kept (page title, page HTML, favicon hash, certificate
-common name), and each is written in the engine's own syntax. A fingerprint an engine has no filter
-for is skipped there. At most 25 queries run per engine and refresh, and each costs that engine's
-credits. A rejected key stops that engine after one query.
+Each scan engine you have a key for is used two ways. An IP you check is looked up in it, and what
+it recorded there is matched against the console markers (see
+[detection.md](detection.md#console-markers)). And `--update`, or option 7, searches it for every
+marker, written in the engine's own syntax; a marker an engine has no filter for is skipped there.
+The markers are built from ThreatDefence's published ARTEX Shodan queries, CipherCortex `HOSTS.md`
+and CipherCortex certificate rows. At most 25 searches run per engine and update, each costs that
+engine's credits, and answers are cached for a day, so a second update the same day costs nothing. A
+rejected key stops that engine after one query. Shodan runs the published queries as written and
+pages through each as far as the key's plan allows. Censys takes `CENSYS_API_TOKEN` (Platform API)
+or `CENSYS_API_ID` and `CENSYS_API_SECRET` (Search v2).
 
 | Engine | Key | Searches on |
 |---|---|---|
-| [FOFA](https://en.fofa.info) | `FOFA_KEY` | title, body, favicon hash, certificate |
+| [Shodan](https://www.shodan.io) | `SHODAN_API_KEY` | the published queries, every page the plan allows |
+| [Censys](https://search.censys.io) | `CENSYS_API_TOKEN`, or `CENSYS_API_ID` + `CENSYS_API_SECRET` | title, body, certificate |
+| [FOFA](https://en.fofa.info) | `FOFA_KEY` | title, body, favicon hash, certificate, auth realm, header |
 | [ZoomEye](https://www.zoomeye.ai) | `ZOOMEYE_API_KEY` | title, body, favicon hash, certificate |
 | [Hunter.how](https://hunter.how) | `HUNTER_HOW_API_KEY` | title, body; the last 30 days |
 | [Netlas](https://netlas.io) | `NETLAS_API_KEY` | title, body, certificate |
@@ -159,7 +164,7 @@ which keys are set and, for each one missing, the sign-up page.
 | Variable | `config.toml` key | Adds | Free key |
 |---|---|---|---|
 | `ABUSECH_AUTH_KEY` | `ABUSECH_AUTH_KEY` or `threatfox` | ThreatFox, MalwareBazaar and URLhaus feeds; ThreatFox and YARAify lookups | [auth.abuse.ch](https://auth.abuse.ch) |
-| `SHODAN_API_KEY` | `shodan` | console title, favicon and certificate per port; the published ARTEX Shodan queries (`--update --shodan`) | [account.shodan.io](https://account.shodan.io/register) |
+| `SHODAN_API_KEY` | `shodan` | console title, favicon and certificate per port; the published ARTEX Shodan queries on `--update` | [account.shodan.io](https://account.shodan.io/register) |
 | `CENSYS_API_ID`, `CENSYS_API_SECRET` | `censys_id`, `censys_secret` | the same from Censys Search v2, plus Censys threat labels | [accounts.censys.io](https://accounts.censys.io/register) |
 | `CENSYS_API_TOKEN` | `censys` | Censys Platform API instead of v2 | as above |
 | `OTX_API_KEY` | `otx` | the OTX pulse feed; higher lookup limits | [otx.alienvault.com](https://otx.alienvault.com) |
@@ -167,14 +172,14 @@ which keys are set and, for each one missing, the sign-up page.
 | `HYBRID_ANALYSIS_API_KEY` | `hybrid_analysis` | Hybrid Analysis sandbox reports for hashes | [hybrid-analysis.com](https://www.hybrid-analysis.com/signup) |
 | `TRIAGE_API_KEY` | `triage` | tria.ge sandbox runs for hashes | [tria.ge](https://tria.ge/signup) |
 | `PULSEDIVE_API_KEY` | `pulsedive` | Pulsedive threats and risk | [pulsedive.com](https://pulsedive.com/register) |
-| `URLSCAN_API_KEY` | `urlscan` | urlscan.io page captures, per value and in `--scans` | [urlscan.io](https://urlscan.io/user/signup) |
+| `URLSCAN_API_KEY` | `urlscan` | urlscan.io page captures, per value and on `--update` | [urlscan.io](https://urlscan.io/user/signup) |
 | `FOFA_KEY` | `fofa` | FOFA console search | [en.fofa.info](https://en.fofa.info) |
 | `ZOOMEYE_API_KEY` | `zoomeye` | ZoomEye console search | [zoomeye.ai](https://www.zoomeye.ai) |
 | `HUNTER_HOW_API_KEY` | `hunter_how` | Hunter.how console search | [hunter.how](https://hunter.how) |
 | `NETLAS_API_KEY` | `netlas` | Netlas console search | [app.netlas.io](https://app.netlas.io/registration/) |
 | `ONYPHE_API_KEY` | `onyphe` | ONYPHE console search | [onyphe.io](https://www.onyphe.io/signup) |
 | `CRIMINALIP_API_KEY` | `criminalip` | Criminal IP console search | [criminalip.io](https://www.criminalip.io/register) |
-| `VALIDIN_API_KEY` | `validin` | passive DNS, per domain and in `--scans` | [app.validin.com](https://app.validin.com/signup) |
+| `VALIDIN_API_KEY` | `validin` | passive DNS, per domain and on `--update` | [app.validin.com](https://app.validin.com/signup) |
 | `IPINFO_TOKEN` | `ipinfo` | higher IPinfo limits (works without one) | [ipinfo.io](https://ipinfo.io/signup) |
 | `ABUSEIPDB_API_KEY` | `abuseipdb` | AbuseIPDB report context | [abuseipdb.com](https://www.abuseipdb.com/register) |
 | `GREYNOISE_API_KEY` | `greynoise` | higher GreyNoise limits | [viz.greynoise.io](https://viz.greynoise.io/signup) |

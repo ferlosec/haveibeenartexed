@@ -7,11 +7,11 @@ from .intel import OTX, ThreatFox
 from .local import RulesSource
 from .malware import HybridAnalysis, Pulsedive, Triage, URLScan, Validin, VirusTotal, YARAify
 from .network import AbuseIPDB, GreyNoise, IPinfo, Spur
-from .scanners import Censys, InternetDB, Shodan
+from .scanners import FOFA, Censys, CriminalIP, HunterHow, InternetDB, Netlas, Onyphe, Shodan, ZoomEye
 
 ALL: tuple[type[Source], ...] = (
     RulesSource, InternetDB, Shodan, Censys, GreyNoise, AbuseIPDB, Spur, IPinfo, OTX, ThreatFox, VirusTotal,
-    HybridAnalysis, Triage, YARAify, Pulsedive, URLScan, Validin,
+    HybridAnalysis, Triage, YARAify, Pulsedive, URLScan, Validin, FOFA, ZoomEye, HunterHow, Netlas, Onyphe, CriminalIP,
 )  # fmt: skip
 
 

@@ -163,16 +163,61 @@ def _note(notes: str, key: str) -> str:
     return match.group(1).strip() if match else ""
 
 
+def host_tier(tier: str) -> str:
+    """HOSTS.md confidence: pivot-high high, pivot-medium medium, reported-<x> the reported confidence."""
+    tier = tier.strip().lower()
+    if tier.startswith("pivot-"):
+        return quality.confidence(tier.removeprefix("pivot-"))
+    return quality.confidence(tier.removeprefix("reported-").split("+")[0])
+
+
+def _hosts_md(folder: Path, source: Source, out: Parsed) -> set[str]:
+    """Consoles from CipherCortex HOSTS.md, with each host's confidence. Rows without '+pivot' or 'pivot-'
+    are reported IPs nobody saw serving a console: they are already IP indicators, so not consoles."""
+    from . import fingerprints
+
+    path = folder / "HOSTS.md"
+    if not path.is_file():
+        return set()
+    seen = set()
+    text = _text(path)
+    stamp = re.search(r"Last updated:\s*(\d{4}-\d{2}-\d{2})", text)
+    for h in fingerprints.host_rows(text):
+        seen.add(h["address"])
+        if not quality.ip(h["address"]):
+            out.dropped["malformed IP"] += 1
+            continue
+        if "pivot" not in h["tier"]:
+            out.dropped["reported host, no console seen (an IP indicator)"] += 1
+            continue
+        pivot = h["tie"].split(" — ", 1)[0]
+        out.consoles.append({
+            "address": h["address"], "port": h["ports"].split(",")[0].strip(), "ports": h["ports"],
+            "framework": "artex", "matched_on": pivot or h["tier"], "page_title": h["page_title"],
+            "asn": h["asn"], "org": h["org"], "country": h["country"], "last_seen": "",
+            "table_date": stamp.group(1) if stamp else "",
+            "honeypot": "yes" if "honeypot" in h["tie"].lower() else "", "confidence": host_tier(h["tier"]),
+            "tier": h["tier"], "source": "CipherCortex", "feed": source.id, "list": f"{source.name} HOSTS.md",
+        })  # fmt: skip
+    return seen
+
+
 def ciphercortex(folder: Path, source: Source) -> Parsed:
     header, rows = _csv(_need(folder, "iocs.csv"))
     if header != CC_HEADER:
         raise FeedError("unexpected columns in iocs.csv")
     out = Parsed()
+    in_table = _hosts_md(folder, source, out)
+    dates = {}
     for r in rows:
         if None in r or any(v is None for v in r.values()):
             raise FeedError("a row with the wrong number of columns in iocs.csv")
         kind, value = r.get("type", ""), (r.get("indicator") or "").strip()
         notes = r.get("notes", "")
+        if kind == "host" and value in in_table:
+            names = "|".join(quality.reporters(r.get("source_name", ""), r.get("source_url", "")))
+            dates[value] = (r.get("first_reported", ""), names)
+            continue
         if kind == "host":
             if quality.unconfirmed(notes):
                 out.dropped["ARTEX link unconfirmed or overlap only"] += 1
@@ -185,6 +230,7 @@ def ciphercortex(folder: Path, source: Source) -> Parsed:
                 "matched_on": _note(notes, "pivot") or r.get("confidence", ""), "page_title": _note(notes, "title"),
                 "asn": _note(notes, "asn"), "country": _note(notes, "cc"), "last_seen": r.get("first_reported", ""),
                 "honeypot": "yes" if "honeypot" in notes.lower() else "",
+                "confidence": host_tier(r.get("confidence", "")), "tier": r.get("confidence", ""),
                 "source": "|".join(quality.reporters(r.get("source_name", ""), r.get("source_url", ""))) or "Shodan",
                 "feed": source.id, "list": source.name,
             })  # fmt: skip
@@ -207,6 +253,11 @@ def ciphercortex(folder: Path, source: Source) -> Parsed:
             reporter="|".join(quality.reporters(r.get("source_name", ""), r.get("source_url", ""))),
             report_url=_first(r.get("source_url", "")), reported=r.get("first_reported") or r.get("added"), port=port,
         ))  # fmt: skip
+    for console in out.consoles:  # the table has no dates or reporter names: the host row's
+        seen, names = dates.get(console["address"], ("", ""))
+        console["last_seen"] = seen or console.pop("table_date", "")
+        console.pop("table_date", None)
+        console["source"] = names or console["source"]
     return out
 
 

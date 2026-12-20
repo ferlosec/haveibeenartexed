@@ -37,7 +37,7 @@ BUNDLED = Path(__file__).resolve().parent / "data" / "feed"
 SHODAN_CONSOLES = Path("shodan") / "consoles.csv"  # hosts your own Shodan key found: see shodan.py
 SCAN_TITLES = {
     "fofa": "FOFA", "zoomeye": "ZoomEye", "hunter_how": "Hunter.how", "netlas": "Netlas", "onyphe": "ONYPHE",
-    "criminalip": "Criminal IP", "urlscan": "urlscan.io", "validin": "Validin",
+    "criminalip": "Criminal IP", "urlscan": "urlscan.io", "validin": "Validin", "censys": "Censys",
 }  # fmt: skip
 OTX_PAGES, OTX_PULSES, OTX_INDICATOR_PAGES = 5, 50, 10  # bounds, so one refresh stays small
 REPO_FILES = 200  # at most this many matching files per repository
@@ -70,6 +70,7 @@ class Feed:
     tranco: dict[str, int] = field(default_factory=dict)  # registered domain -> rank, top 10,000
     grades: dict[tuple[str, str], dict] = field(default_factory=dict)  # (type, value) -> agentic-ioc-audit grade
     warninglist: dict = field(default_factory=lambda: {"networks": [], "domains": {}})  # MISP warninglists
+    markers: tuple = ()  # ARTEX console markers (fingerprints.py), built from the sources
     meta: dict[str, dict] = field(default_factory=dict)  # source id -> meta.json
     origin: dict[str, str] = field(default_factory=dict)  # source id -> "cache" or "bundled"
     counts: dict[str, dict[str, int]] = field(default_factory=dict)  # source id -> rows by type
@@ -143,6 +144,13 @@ def load() -> Feed:
         engine = r.get("engine", "")
         label = {"urlscan": "seen by your urlscan", "validin": "Validin passive DNS"}.get(engine, "seen by your scans")
         result.consoles.append({**r, "source": SCAN_TITLES.get(engine, engine), "feed": "scans", "list": label})
+    from . import fingerprints
+
+    td, cc = folder_for(registry.get("threatdefence")), folder_for(registry.get("ciphercortex"))
+    try:
+        result.markers = fingerprints.build(td[0] if td else None, cc[0] if cc else None, names.all_names())
+    except (OSError, ValueError, FeedError) as error:
+        result.errors["markers"] = f"console markers: {error}"
     return result
 
 

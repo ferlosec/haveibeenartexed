@@ -23,7 +23,7 @@ import sys
 from rich.console import Console
 from rich.text import Text
 
-from . import __version__, art, feed, inside, logs, menu, ranges, render, report, scans, shodan
+from . import __version__, art, feed, fingerprints, inside, logs, menu, ranges, render, report, scans, shodan
 from .engine import Engine
 from .palette import OK, SOFT, WEIGHT
 from .rules import load, reindex
@@ -130,12 +130,12 @@ def parser() -> argparse.ArgumentParser:
                          help="every source: status, last update, rows by type and the key it needs")  # fmt: skip
     sources.add_argument("--update", action="store_true", help="update every source now, with what changed")
     sources.add_argument("--shodan", action="store_true",
-                         help="with --update: also run the published ARTEX Shodan queries with your key "
-                              "(uses query credits)")  # fmt: skip
+                         help="kept for scripts: --update already runs the ARTEX Shodan queries when "
+                              "SHODAN_API_KEY is set (uses query credits)")  # fmt: skip
     sources.add_argument(
         "--scans",
         action="store_true",
-        help="with --update: search your scan engines (FOFA, ZoomEye, Netlas ...) for ARTEX consoles",
+        help="kept for scripts: --update already searches every scan engine you have a key for",
     )
     sources.add_argument("--offline", action="store_true", help="indicators and local analysis only, no lookups")
     sources.add_argument(
@@ -216,17 +216,22 @@ def main(argv: list[str] | None = None) -> int:
             console.print(Text.assemble(("[!] ", WEIGHT["medium"]), "--update needs the network; drop --offline"))
             return 3
         result = feed.update()
+        rules = reindex(rules)  # the sweeps use the markers the update just built
+        if args.verbose:
+            markers = fingerprints.load(rules)
+            console.print(Text(f"    console markers: {len(markers)} ({fingerprints.counts(markers)})", style=SOFT))
         refreshed = None
-        if args.shodan:
+        if shodan.key():
             console.print(Text(f"    {shodan.WARNING}", style=WEIGHT["medium"]))
             refreshed = shodan.refresh()
-        if args.scans:
-            if not scans.configured():
-                console.print(Text.assemble(("[!] ", WEIGHT["medium"]), "no scan-engine key set: see option 6"))
-            else:
-                console.print(Text(f"    {scans.WARNING}", style=WEIGHT["medium"]))
-                for scan in scans.refresh(rules):
-                    console.print(Text(f"    {scan.message}", style=SOFT))
+        elif args.shodan:
+            console.print(Text.assemble(("[!] ", WEIGHT["medium"]), "--shodan: no SHODAN_API_KEY set"))
+        if scans.configured():
+            console.print(Text(f"    {scans.WARNING}", style=WEIGHT["medium"]))
+            for scan in scans.refresh(rules):
+                console.print(Text(f"    {scan.message}", style=SOFT))
+        elif args.scans:
+            console.print(Text.assemble(("[!] ", WEIGHT["medium"]), "no scan-engine key set: see option 6"))
         ok = render.update_result(console, result, shodan=refreshed)
         console.print(render.rules_line(reindex(rules)))
         return 0 if ok else 3

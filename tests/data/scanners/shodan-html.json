@@ -1,0 +1,19 @@
+{
+  "ip_str": "203.0.113.105",
+  "asn": "AS64500",
+  "org": "Example Hosting",
+  "ports": [
+    80
+  ],
+  "data": [
+    {
+      "port": 80,
+      "timestamp": "{scanned}",
+      "http": {
+        "title": "Loading",
+        "html": "<meta name=\"description\" content=\"LLM 驱动的自主渗透测试系统控制台\">"
+      },
+      "data": "HTTP/1.1 200 OK\r\nServer: nginx\r\nContent-Type: text/html\r\n\r\n"
+    }
+  ]
+}

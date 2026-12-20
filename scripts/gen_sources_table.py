@@ -23,7 +23,11 @@ GROUPS = (
     ("bulk", "ARTEX feeds", "downloaded whole, matched locally"),
     ("repo", "Vendor repositories", "every file with ARTEX in its path, found through the GitHub trees API"),
     ("lookup", "Online lookups", "asked per value at check time"),
-    ("scan", "Scan engines", "searched for ARTEX consoles with `--update --scans`, with your keys"),
+    (
+        "scan",
+        "Scan engines",
+        "asked about each IP you check, and searched for ARTEX consoles on `--update`, with your keys",
+    ),
     ("reference", "Reference lists", "context only, never an ARTEX verdict"),
 )
 WHAT = {"ip": "IPs", "domain": "domains", "url": "URLs", "hash": "hashes", "user_agent": "user agents",
@@ -49,7 +53,7 @@ def table() -> str:
         if kind in ("lookup", "scan"):
             listed = [s for s in listed if (s.id in engines) == (kind == "scan")]
         for s in listed:
-            refresh = {"lookup": "per lookup", "scan": "with --update --scans"}.get(kind) or EVERY.get(
+            refresh = {"lookup": "per lookup", "scan": "per lookup and --update"}.get(kind) or EVERY.get(
                 s.interval, s.interval
             )
             if s.id == "psl":

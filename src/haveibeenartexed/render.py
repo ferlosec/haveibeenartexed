@@ -209,6 +209,8 @@ def finding(console: Console, f: Finding, *, verbose: bool = False) -> None:
     note, title, what = _headline(f)
     _head(console, f.verdict, note)
     console.print(Text.assemble(" ", (title, "bold"), "  ", what))
+    for line in f.notes:
+        console.print(Text(f" {clean(line, 300)}", style=SOFT))
     console.print()
     rows = _rows()
     facts = f.facts
@@ -558,7 +560,7 @@ def short_counts(counts: dict[str, int]) -> str:
 def source_status(source, feed, index=None) -> tuple[str, str, str, str]:  # noqa: ANN001
     """(status, style, last update, rows) for one registry entry. Rows are unique values in the merged index."""
     if source.kind == "lookup":
-        when = "with --update --scans" if source.id in set(scans.ENGINES) - {"urlscan"} else "per lookup"
+        when = "per lookup, --update" if source.id in set(scans.ENGINES) - {"urlscan"} else "per lookup"
         if source.needs_key and not source.has_key:
             return "needs a key", SOFT, when, ""
         return ("ready, key set" if source.has_key else "ready, no key needed"), OK, when, ""
@@ -603,7 +605,7 @@ def sources(console: Console, rules: Rules) -> None:
     index = rules.index
     feed = index.feed
     groups = (("bulk", "ARTEX feeds"), ("repo", "Vendor repositories"), ("lookup", "Online lookups"),
-              ("scan", "Scan engines for ARTEX consoles (--update --scans)"),
+              ("scan", "Scan engines: live console checks per IP, and a console search on --update"),
               ("reference", "Reference lists (context only)"))  # fmt: skip
     engines = set(scans.ENGINES) - {"urlscan"}  # urlscan also answers per value, so it stays a lookup
     width = max(len(s.name) for s in registry.load()) + 2

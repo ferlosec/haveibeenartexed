@@ -18,7 +18,7 @@ indicator, a user agent, a log path or pasted log lines straight at the `haveibe
 | `4` | Check this server (read-only) | `root>` Enter for this machine, or a mounted image |
 | `5` | Check my public IP ranges | `range>` such as `203.0.113.0/24` |
 | `6` | Sources and API keys | every source: status, last update, rows by type, the key it needs |
-| `7` | Update the sources | one change line per source. With a Shodan key, offers to run the published ARTEX Shodan queries |
+| `7` | Update the sources | one change line per source, then the console searches of every scan engine you have a key for |
 | `d` | Try a demo | triages the bundled sample IIS log, as option 3 does |
 | `e` | Export | saves the last result as `report.html`, `timeline.csv` and `iocs.stix.json`, and prints their full paths. Shown once there is a result |
 | `v` | Verdict guide | |
@@ -39,7 +39,7 @@ At the main prompt:
 
 ```text
 haveibeenartexed [VALUE ...] [--ua STRING] [-f PATH [--ip ADDRESS]] [--demo] [--server [--root PATH]]
-                 [--ranges CIDR] [--web] [--sources] [--guide] [--update [--shodan] [--scans]] [--offline] [--online-lookups]
+                 [--ranges CIDR] [--web] [--sources] [--guide] [--update] [--offline] [--online-lookups]
                  [--only NAMES] [--rules FILE] [--dump-iocs FILE [--include-context]]
                  [-o FILE] [--json] [-v] [--plain] [--version]
 ```
@@ -57,9 +57,8 @@ haveibeenartexed [VALUE ...] [--ua STRING] [-f PATH [--ip ADDRESS]] [--demo] [--
 | `--web` | start the local web interface (`--host`, `--port`) |
 | `--sources` | every source: status, last update, rows by type and key |
 | `--guide` | what each verdict means |
-| `--update` | update every source now and print what changed in each |
-| `--shodan` | with `--update`: also run the published ARTEX Shodan queries with your key (uses query credits) |
-| `--scans` | with `--update`: also search the scan engines you have keys for (FOFA, ZoomEye, Hunter.how, Netlas, ONYPHE, Criminal IP, urlscan.io, Validin) for ARTEX consoles (uses their credits) |
+| `--update` | update every source now and print what changed in each. With scan-engine keys set (Shodan, Censys, FOFA, ZoomEye, Hunter.how, Netlas, ONYPHE, Criminal IP, urlscan.io, Validin), also searches each for ARTEX consoles, which uses their credits. `-v` adds the console marker counts |
+| `--shodan`, `--scans` | accepted for older scripts: `--update` already runs the searches when the keys are set |
 | `--offline` | cached sources and local analysis only. Nothing touches the network |
 | `--online-lookups` | let log triage and the server check send the addresses they find to the online lookups. Off by default: your logs and server stay local |
 | `--only NAMES` | ask only these online lookups, such as `shodan,censys` |

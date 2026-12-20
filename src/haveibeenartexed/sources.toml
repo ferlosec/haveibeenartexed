@@ -34,13 +34,16 @@ id = "ciphercortex"
 name = "CipherCortex artex-iocs"
 kind = "bulk"
 provides = ["ip", "domain", "url", "hash", "user_agent", "console", "shared_service"]
-url = "https://raw.githubusercontent.com/CipherCortex/artex-iocs/main/iocs.csv"
 repo = "CipherCortex/artex-iocs"
 licence = "MIT"
 interval = "1d"
 bundled = true
 parser = "ciphercortex"
 min_rows = 1000
+
+[source.files]
+"iocs.csv" = "https://raw.githubusercontent.com/CipherCortex/artex-iocs/main/iocs.csv"
+"HOSTS.md" = "https://raw.githubusercontent.com/CipherCortex/artex-iocs/main/HOSTS.md"
 
 [[source]]
 id = "threatdefence"
@@ -468,14 +471,15 @@ signup = "https://ipinfo.io/signup"
 licence = "IPinfo terms"
 note = "ASN, hosting and VPN context; works without a token at a low limit"
 
-# ---------------------------------------------------------------- F3. Scan engines for ARTEX consoles (your keys, --update --scans)
-# The published console fingerprints, in each engine's syntax. Hosts go to the list seen by your scans.
+# ---------------------------------------------------------------- F3. Scan engines (your keys)
+# Asked about each IP checked, matched against the console markers; on --update, every marker in the
+# engine's syntax as a search. Hosts go to the list seen by your scans.
 
 [[source]]
 id = "fofa"
 name = "FOFA"
 kind = "lookup"
-provides = ["console"]
+provides = ["ip", "console"]
 key_env = ["FOFA_KEY"]
 homepage = "https://en.fofa.info"
 signup = "https://en.fofa.info"
@@ -486,7 +490,7 @@ note = "console fingerprints: title, body, favicon and certificate"
 id = "zoomeye"
 name = "ZoomEye"
 kind = "lookup"
-provides = ["console"]
+provides = ["ip", "console"]
 key_env = ["ZOOMEYE_API_KEY"]
 homepage = "https://www.zoomeye.ai"
 signup = "https://www.zoomeye.ai"
@@ -497,7 +501,7 @@ note = "console fingerprints: title, body, favicon and certificate"
 id = "hunter_how"
 name = "Hunter.how"
 kind = "lookup"
-provides = ["console"]
+provides = ["ip", "console"]
 key_env = ["HUNTER_HOW_API_KEY"]
 homepage = "https://hunter.how"
 signup = "https://hunter.how"
@@ -508,7 +512,7 @@ note = "console fingerprints: title and body, last 30 days"
 id = "netlas"
 name = "Netlas"
 kind = "lookup"
-provides = ["console"]
+provides = ["ip", "console"]
 key_env = ["NETLAS_API_KEY"]
 homepage = "https://netlas.io"
 signup = "https://app.netlas.io/registration/"
@@ -519,7 +523,7 @@ note = "console fingerprints: title, body and certificate"
 id = "onyphe"
 name = "ONYPHE"
 kind = "lookup"
-provides = ["console"]
+provides = ["ip", "console"]
 key_env = ["ONYPHE_API_KEY"]
 homepage = "https://www.onyphe.io"
 signup = "https://www.onyphe.io/signup"
@@ -530,7 +534,7 @@ note = "console fingerprints: page title"
 id = "criminalip"
 name = "Criminal IP"
 kind = "lookup"
-provides = ["console"]
+provides = ["ip", "console"]
 key_env = ["CRIMINALIP_API_KEY"]
 homepage = "https://www.criminalip.io"
 signup = "https://www.criminalip.io/register"

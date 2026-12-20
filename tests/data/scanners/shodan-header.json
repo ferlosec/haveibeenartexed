@@ -1,0 +1,19 @@
+{
+  "ip_str": "203.0.113.107",
+  "asn": "AS64500",
+  "org": "Example Hosting",
+  "ports": [
+    8080
+  ],
+  "data": [
+    {
+      "port": 8080,
+      "timestamp": "{scanned}",
+      "http": {
+        "title": "Login",
+        "html": ""
+      },
+      "data": "HTTP/1.1 200 OK\r\nAccess-Control-Allow-Headers: Content-Type, X-Artex-Auth\r\n\r\n"
+    }
+  ]
+}

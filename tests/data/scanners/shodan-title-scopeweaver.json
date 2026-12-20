@@ -1,0 +1,19 @@
+{
+  "ip_str": "203.0.113.103",
+  "asn": "AS64500",
+  "org": "Example Hosting",
+  "ports": [
+    443
+  ],
+  "data": [
+    {
+      "port": 443,
+      "timestamp": "{scanned}",
+      "http": {
+        "title": "ScopeWeaver — Autonomous Penetration Testing Console",
+        "html": ""
+      },
+      "data": "HTTP/1.1 200 OK\r\nServer: nginx\r\nContent-Type: text/html\r\n\r\n"
+    }
+  ]
+}

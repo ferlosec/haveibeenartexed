@@ -245,8 +245,10 @@ def shodan_hosts(monkeypatch):
 def test_shodan_refresh_and_console_verdicts(monkeypatch, rules_file, documentation_is_public):
     calls = shodan_hosts(monkeypatch)
     result = shodan.refresh(sleep=lambda _s: None)
-    assert result.ran == 1 and result.new == 3  # only the artex query ran
-    assert [q for _, q in calls if q] == ["http.favicon.hash:-1898746557"]
+    queries = [q for _, q in calls if q]
+    assert result.ran == len(queries) == len(shodan.queries()) and result.new == 3
+    assert queries[0] == "http.favicon.hash:-1898746557,81682008,-576220750,-1356779733,-397770841"
+    assert "http.title:Hermes" not in queries  # only the artex rows run
     assert not any("shodan.io/" in u and "api.shodan.io" not in u for u, _ in calls)  # never the website
     load.cache_clear()
     rules = load(rules_file)

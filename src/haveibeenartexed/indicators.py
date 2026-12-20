@@ -261,6 +261,7 @@ class Index:
     request: list[tuple[re.Pattern[str], Indicator]] = field(default_factory=list)  # uri, string, file name
     logins: list[Indicator] = field(default_factory=list)  # login-name prefixes
     consoles: dict[str, list[dict[str, str]]] = field(default_factory=dict)
+    markers: tuple = ()  # ARTEX console markers, from the sources (fingerprints.py)
     proxies: dict[str, list[dict[str, str]]] = field(default_factory=dict)
     tor: frozenset[str] = frozenset()
     tranco: dict[str, int] = field(default_factory=dict)
@@ -303,6 +304,7 @@ class Index:
         for row in feed.proxies:
             if row.get("address", "").lower() not in index.suppressed:
                 index.proxies.setdefault(row["address"], []).append(row)
+        index.markers = tuple(feed.markers)
         index._grade(feed.grades)
         index._warninglists(feed.warninglist)
         index._compile()
@@ -514,6 +516,34 @@ class Index:
         real = [r for r in rows if (r.get("honeypot") or "").lower() not in ("yes", "true", "1")]
         pool = real or rows
         return max(pool, key=lambda r: r.get("last_seen") or "")
+
+    def neighbours(self, address: str, asn: str = "") -> list[str]:
+        """Consoles in the same IPv4 /24 and the same ASN as the address. Both ASNs must be known."""
+        try:
+            ip = ipaddress.ip_address(address)
+        except ValueError:
+            return []
+        if ip.version != 4:
+            return []
+        by24 = getattr(self, "_by24", None)
+        if by24 is None:
+            by24 = {}
+            for a in self.consoles:
+                if a.count(".") == 3:
+                    by24.setdefault(a.rsplit(".", 1)[0], []).append(a)
+            self._by24 = by24
+        want = asn.upper().removeprefix("AS")
+        if not want:
+            return []
+        out = []
+        for other in by24.get(address.rsplit(".", 1)[0], []):
+            if other == address:
+                continue
+            theirs = {(r.get("asn") or "").upper().removeprefix("AS") for r in self.consoles[other]} - {""}
+            if want not in theirs:
+                continue
+            out.append(other)
+        return sorted(out, key=lambda a: int(a.rsplit(".", 1)[1]))
 
     def recent(self, seen: str) -> bool:
         try:

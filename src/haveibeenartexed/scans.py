@@ -122,6 +122,36 @@ def criminalip(key: str, query: str) -> list[Hit]:
             for r in rows if isinstance(r, dict)]  # fmt: skip
 
 
+def censys(key: str, query: str) -> list[Hit]:
+    """Censys: the Platform API with CENSYS_API_TOKEN, else Search v2 with CENSYS_API_ID and _SECRET."""
+    if key and key != "id+secret":
+        data = net.post("https://api.platform.censys.io/v3/global/search/query",
+                        headers={"Authorization": f"Bearer {key}", "Accept": "application/json"},
+                        json={"query": query, "page_size": 100}).json()  # fmt: skip
+        out = []
+        for hit in (data.get("result") or {}).get("hits") or []:
+            host = ((hit.get("host_v1") or {}).get("resource")) or {}
+            for s in host.get("services") or [{}]:
+                title = _pick((s.get("endpoints") or [{}])[0], "http.html_title")
+                out.append(Hit(_pick(host, "ip"), _pick(s, "port"), title, _pick(s, "scan_time")[:10]))
+        return out
+    data = net.get("https://search.censys.io/api/v2/hosts/search", headers={"Accept": "application/json"},
+                   auth=(config.key("censys_id"), config.key("censys_secret")),
+                   params={"q": query, "per_page": 100}).json()  # fmt: skip
+    out = []
+    for host in (data.get("result") or {}).get("hits") or []:
+        services = host.get("services") or [{}]
+        out.append(Hit(_pick(host, "ip"), _pick(services[0], "port"), "", _pick(host, "last_updated_at")[:10]))
+    return out
+
+
+def censys_key() -> str:
+    """The Platform token, 'id+secret' for Search v2, or '' when neither is set."""
+    if config.key("censys"):
+        return config.key("censys") or ""
+    return "id+secret" if config.key("censys_id") and config.key("censys_secret") else ""
+
+
 def urlscan(key: str, query: str) -> list[Hit]:
     data = net.get("https://urlscan.io/api/v1/search/", headers={"API-Key": key},
                    params={"q": query, "size": 100}).json()  # fmt: skip
@@ -133,15 +163,42 @@ ENGINES: dict[str, tuple[str, Callable[[str, str], list[Hit]]]] = {
     "fofa": ("FOFA_KEY", fofa), "zoomeye": ("ZOOMEYE_API_KEY", zoomeye),
     "hunter_how": ("HUNTER_HOW_API_KEY", hunter_how), "netlas": ("NETLAS_API_KEY", netlas),
     "onyphe": ("ONYPHE_API_KEY", onyphe), "criminalip": ("CRIMINALIP_API_KEY", criminalip),
-    "urlscan": ("URLSCAN_API_KEY", urlscan),
+    "urlscan": ("URLSCAN_API_KEY", urlscan), "censys": ("CENSYS_API_TOKEN", censys),
 }  # fmt: skip
+# The query that asks an engine for everything it recorded on one address.
+HOST_QUERY = {"fofa": 'ip="{ip}"', "zoomeye": 'ip="{ip}"', "hunter_how": 'ip="{ip}"', "netlas": 'ip:"{ip}"',
+              "onyphe": "category:datascan ip:{ip}", "criminalip": "ip: {ip}"}  # fmt: skip
+SITES = {
+    "fofa": "https://en.fofa.info",
+    "zoomeye": "https://www.zoomeye.ai",
+    "hunter_how": "https://hunter.how",
+    "netlas": "https://app.netlas.io",
+    "onyphe": "https://www.onyphe.io",
+    "criminalip": "https://www.criminalip.io",
+}
+# Every engine that can check a live console: Shodan and Censys host lookups, and the engines above.
+LIVE_KEYS = ("shodan", "censys", "censys_id", *HOST_QUERY)  # fmt: skip
 TITLES = {**feed.SCAN_TITLES}
 
 
 def configured() -> list[str]:
     """Engines with a key set, Validin included."""
-    out = [name for name, (var, _) in ENGINES.items() if config.key(var)]
+    out = [name for name, (var, _) in ENGINES.items() if name != "censys" and config.key(var)]
+    out += ["censys"] if censys_key() else []
     return out + (["validin"] if config.key("VALIDIN_API_KEY") else [])
+
+
+def live_checks() -> bool:
+    """Whether any key that can check an address for a live console is set."""
+    return any(config.key(k) for k in LIVE_KEYS)
+
+
+def host_services(engine: str, key: str, address: str) -> list[dict]:
+    """What one engine recorded on an address, in the service shape console_signals reads."""
+    _, run = ENGINES[engine]
+    hits = run(key, HOST_QUERY[engine].format(ip=address))
+    return [{"port": int(h.port) if str(h.port).isdigit() else h.port, "title": h.title, "seen": h.seen}
+            for h in hits if h.address == address]  # fmt: skip
 
 
 def _validin(key: str, rules) -> tuple[list[tuple[Hit, str]], Report]:  # noqa: ANN001
@@ -191,9 +248,10 @@ def _refresh(rules, only: list[str] | None) -> list[Report]:  # noqa: ANN001
             reports.append(report)
             continue
         var, run = ENGINES[name]
-        key = config.key(var) or ""
+        key = censys_key() if name == "censys" else config.key(var) or ""
         report = Report(name)
-        queries = [(fp, q) for fp in fps if (q := fingerprints.translate(name, fp))][:MAX_QUERIES]
+        syntax = "censys_platform" if name == "censys" and key != "id+secret" else name
+        queries = [(fp, q) for fp in fps if (q := fingerprints.translate(syntax, fp))][:MAX_QUERIES]
         report.queries = len(queries)
         for fp, query in queries:
             try:

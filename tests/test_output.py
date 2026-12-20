@@ -83,8 +83,10 @@ def test_no_next_section_and_no_key_only_with_verbose(rules, documentation_is_pu
         f = Engine(rules).check(Target(kind, value))
         plain = _text(render.finding, f)
         assert "Next" not in plain and "block at the edge" not in plain and "haveibeenartexed -f" not in plain
-        assert "no key" not in plain and "option 6" not in plain
+        assert "no key" not in plain and "not checked" not in plain
         assert "no key" not in page.card(f) and "Next" not in page.card(f)
+        # the one exception: an IP no list has, with no key able to look at it live
+        assert ("Live console checks need a scan-engine key" in plain) == (value == "203.0.113.34")
     f = Engine(rules).check(Target("ip", "203.0.113.34"))  # public: keyed sources are skipped
     verbose = _text(render.finding, f, verbose=True)
     assert "not checked (no key): " in verbose and "shodan" in verbose.split("not checked (no key): ")[1]

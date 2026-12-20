@@ -135,15 +135,16 @@ In option 5, any of your own addresses on a list is flagged.
 
 ### Your own Shodan search
 
-With a Shodan key, option 7 offers to run ThreatDefence's published ARTEX queries through the
-Shodan search API (`--update --shodan` on the command line). New hosts go into
-`~/.cache/haveibeenartexed/shodan/consoles.csv` with the date they were first added, and are shown
-as `seen by your Shodan`. Each query uses one query credit and some filters need a paid plan. Only
-`api.shodan.io` is called; Shodan web pages are never fetched.
+With a Shodan key, `--update` and option 7 run ThreatDefence's published ARTEX queries, and the
+markers learned from CipherCortex in Shodan syntax, through the Shodan search API, paging through
+each as far as the key's plan allows. Hosts go into `~/.cache/haveibeenartexed/shodan/consoles.csv`
+with the scan date, port, title, the marker that matched and the date they were first added, and are
+shown as `seen by your Shodan`. Every page costs a query credit and some filters need a paid plan.
+Only `api.shodan.io` is called; Shodan web pages are never fetched.
 
 ### Your other scan engines
 
-`--update --scans` runs the same fingerprints through FOFA, ZoomEye, Hunter.how, Netlas, ONYPHE,
+`--update` runs the same markers through Censys, FOFA, ZoomEye, Hunter.how, Netlas, ONYPHE,
 Criminal IP and urlscan.io, and Validin passive DNS over the listed domains, for each key you have
 set. Hosts go into `~/.cache/haveibeenartexed/scans/consoles.csv` with the engine and dates, shown
 as `seen by your scans`; urlscan.io and Validin rows are context. How each engine is queried is in

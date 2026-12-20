@@ -131,7 +131,17 @@ def _stamp(path: Path) -> str:
 def _index_key(rules: Rules) -> str:
     """Everything the built index depends on: the feeds, the rules file, the date and the code."""
     parts = [__version__, date.today().isoformat(), _stamp(rules.path)]
-    code = ("indicators.py", "feed.py", "parsers.py", "quality.py", "registry.py", "rules.py", "sources.toml")
+    code = (
+        "indicators.py",
+        "feed.py",
+        "parsers.py",
+        "quality.py",
+        "registry.py",
+        "rules.py",
+        "sources.toml",
+        "fingerprints.py",
+        "names.py",
+    )
     parts += [_stamp(HERE / name) for name in code]
     for base in (feed.cache(), feed.BUNDLED):
         if base.is_dir():

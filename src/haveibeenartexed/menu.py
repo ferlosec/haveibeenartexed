@@ -267,27 +267,18 @@ class Session:
                             WEIGHT["medium"])  # fmt: skip
         with self.console.status("updating the sources…", spinner="dots"):
             result = feed.update()
+        reindex(self.engine.rules)  # the sweeps use the markers the update just built
         refreshed = None
-        if shodan.key() and not result.failed:
+        if shodan.key():
             self.console.print(Text(f"    {shodan.WARNING}", style=SOFT))
-            try:
-                answer = ask("also run the published ARTEX Shodan queries with your key? [y/N]")
-            except Back:
-                answer = ""
-            if answer.lower() in ("y", "yes"):
-                with self.console.status("running the Shodan queries, one a second…", spinner="dots"):
-                    refreshed = shodan.refresh()
+            with self.console.status("running the ARTEX Shodan queries, one request a second…", spinner="dots"):
+                refreshed = shodan.refresh()
         if scans.configured():
             self.console.print(Text(f"    {scans.WARNING}", style=SOFT))
-            try:
-                answer = ask("also search your scan engines for ARTEX consoles? [y/N]")
-            except Back:
-                answer = ""
-            if answer.lower() in ("y", "yes"):
-                with self.console.status("searching your scan engines…", spinner="dots"):
-                    reports = scans.refresh(self.engine.rules)
-                for scan in reports:
-                    self.console.print(Text(f"    {scan.message}", style=SOFT))
+            with self.console.status("searching your scan engines…", spinner="dots"):
+                reports = scans.refresh(self.engine.rules)
+            for scan in reports:
+                self.console.print(Text(f"    {scan.message}", style=SOFT))
         reindex(self.engine.rules)
         render.update_result(self.console, result, shodan=refreshed)
         self.console.print(render.rules_line(self.engine.rules))
