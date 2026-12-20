@@ -191,6 +191,7 @@ api = "https://threatfox-api.abuse.ch/api/v1/"
 json = { query = "taginfo", tag = "ARTEX", limit = 1000 }
 key_env = ["ABUSECH_AUTH_KEY"]
 key_header = "Auth-Key"
+signup = "https://auth.abuse.ch"
 homepage = "https://threatfox.abuse.ch/browse/tag/ARTEX/"
 licence = "CC0-1.0"
 interval = "1d"
@@ -206,6 +207,7 @@ api = "https://mb-api.abuse.ch/api/v1/"
 form = { query = "get_taginfo", tag = "ARTEX", limit = "1000" }
 key_env = ["ABUSECH_AUTH_KEY"]
 key_header = "Auth-Key"
+signup = "https://auth.abuse.ch"
 homepage = "https://bazaar.abuse.ch/browse/tag/ARTEX/"
 licence = "CC0-1.0"
 interval = "1d"
@@ -222,6 +224,7 @@ api = "https://urlhaus-api.abuse.ch/v1/tag/"
 form = { tag = "ARTEX" }
 key_env = ["ABUSECH_AUTH_KEY"]
 key_header = "Auth-Key"
+signup = "https://auth.abuse.ch"
 homepage = "https://urlhaus.abuse.ch/browse/tag/ARTEX/"
 licence = "CC0-1.0"
 interval = "1d"
@@ -239,6 +242,7 @@ provides = ["ip", "domain", "url", "hash"]
 api = "https://otx.alienvault.com/api/v1/search/pulses"
 key_env = ["OTX_API_KEY"]
 key_header = "X-OTX-API-KEY"
+signup = "https://otx.alienvault.com"
 homepage = "https://otx.alienvault.com/browse/global/pulses?q=ARTEX"
 licence = "OTX terms, cache only"
 interval = "1d"
@@ -289,6 +293,7 @@ kind = "lookup"
 provides = ["ip", "context"]
 key_env = ["GREYNOISE_API_KEY"]
 key_optional = true
+signup = "https://viz.greynoise.io/signup"
 homepage = "https://viz.greynoise.io"
 licence = "GreyNoise terms"
 note = "mass-scanner and business-service context"
@@ -322,6 +327,7 @@ kind = "lookup"
 provides = ["ip", "domain", "url", "hash"]
 key_env = ["OTX_API_KEY"]
 key_optional = true
+signup = "https://otx.alienvault.com"
 homepage = "https://otx.alienvault.com"
 licence = "OTX terms"
 note = "community pulses that name the value; weak at most, only pulses about ARTEX count"

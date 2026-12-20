@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import re
 
+from . import quality
 from .models import Signal
 from .parsers import FORKS
 from .rules import Rules
@@ -82,15 +83,14 @@ def _regexes(ua: str, rules: Rules) -> list[Signal]:
 def _names(ua: str, rules: Rules) -> list[Signal]:
     """A framework name anywhere in the string, plain or disguised."""
     out = []
-    low, squashed = ua.lower(), squash(ua)
     for entry in rules.get("user_agent"):
         token = entry["pattern"]
-        if token.lower() in low:
+        if quality.token(token).search(ua):
             out.append(Signal("framework user agent", "medium", "identity",
                               f"names {entry['framework']}. Spoofable: proves only that the request carried the name",
                               "ua rules", short=f"user agent names {entry['framework']}",
                               evidence={"token": token}))  # fmt: skip
-        elif squash(token) in squashed:
+        elif quality.disguised(token).search(ua):
             out.append(Signal("disguised framework name", "medium", "identity",
                               f"'{token}' written with separators or digit swaps, which hides it from plain matching",
                               "heuristic", short=f"user agent hides the name {token}",

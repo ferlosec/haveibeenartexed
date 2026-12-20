@@ -419,7 +419,9 @@ class Index:
         found += [p for p in self.ua_prefixes if low.startswith(p.value.lower()) and p is not exact]
         if not found:
             sample = value.strip()[:UA_MAX]
-            hits = [i for rx, i in self.ua_patterns if rx.search(sample)]
+            # A name next to a '*' ('*ARTEX*') must be a whole token: 'haveibeenartexed' is not ARTEX.
+            hits = [i for rx, i in self.ua_patterns if rx.search(sample)
+                    and all(quality.token(n).search(sample) for n in quality.names_in_wildcard(i.value))]  # fmt: skip
             found += sorted(hits, key=lambda i: (i.heuristic, -RANK.get(i.confidence, 0)))[:2]
         return found
 
@@ -484,6 +486,41 @@ class Index:
         tally["user_agent"] = len(self.exact.get("user_agent", {})) + len(self.ua_patterns)
         return tally
 
+    def per_source(self) -> tuple[dict[str, Counter], dict[str, Counter]]:
+        """Unique indicators each source contributes to the merged index, by family, and how many of those
+        no other source lists. Duplicate rows and values several feeds share count once per source."""
+        listed: dict[str, Counter] = {}
+        only: dict[str, Counter] = {}
+
+        def add(feeds: set[str], family: str) -> None:
+            for feed_id in feeds:
+                listed.setdefault(feed_id, Counter())[family] += 1
+                if len(feeds) == 1:
+                    only.setdefault(feed_id, Counter())[family] += 1
+
+        families = {"ipv4": "ip", "ipv6": "ip", "domain": "domain", "url": "url", "user_agent": "user_agent",
+                    **{k: "hash" for k in HASHES}}  # fmt: skip
+        for kind, family in families.items():
+            for ind in self.exact.get(kind, {}).values():
+                if not (kind == "domain" and self._shared_listing(ind)):
+                    add(set(ind.feeds), family)
+        for _, ind in self.networks:
+            add(set(ind.feeds), "ip")
+        for ind in self.wildcards.values():
+            if not ind.service:
+                add(set(ind.feeds), "domain")
+        for _, ind in self.ua_patterns:
+            add(set(ind.feeds), "user_agent")
+        for address in self.consoles.keys() | self.proxies.keys():
+            rows = self.consoles.get(address, []) + self.proxies.get(address, [])
+            add({r.get("feed", "") for r in rows if r.get("feed")}, "console")
+        return listed, only
+
+    def contributing(self) -> list[str]:
+        """Source ids with at least one indicator in the merged index (not local rules)."""
+        listed, _ = self.per_source()
+        return [f for f, n in listed.items() if f != "local" and sum(n.values())]
+
     @property
     def user_agents(self) -> int:
         return self.totals()["user_agent"]
@@ -496,7 +533,7 @@ class Index:
         """'9,812 ARTEX indicators from 9 sources (4,120 IPs, 3,754 consoles, 61 domains, 24 URLs, 470 hashes,
         180 user agents), updated 2026-12-20'."""
         t = self.totals()
-        sources = len(self.feed.names)
+        sources = len(self.contributing())
         names = (
             ("ip", "IP", "IPs"),
             ("console", "console", "consoles"),

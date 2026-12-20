@@ -10,10 +10,13 @@ strings, so a hostile user agent cannot move the cursor or restyle the report.
 
 from __future__ import annotations
 
+import os
 import unicodedata
+from pathlib import Path
 from typing import Any
 
 from rich.console import Console
+from rich.padding import Padding
 from rich.table import Table
 from rich.text import Text
 
@@ -540,8 +543,17 @@ def rows_by_type(counts: dict[str, int]) -> str:
     return ", ".join(f"{total[k]:,} {FAMILY_NAMES[k][total[k] != 1]}" for k in sorted(total, key=order.index))
 
 
-def source_status(source, feed) -> tuple[str, str, str, str]:  # noqa: ANN001
-    """(status, style, last update, rows by type) for one registry entry."""
+SHORT = {"ip": "IP", "domain": "dom", "url": "url", "hash": "hash", "user_agent": "ua", "console": "console",
+         "tor": "Tor exits", "tranco": "ranked domains", "warninglist": "listed values"}  # fmt: skip
+
+
+def short_counts(counts: dict[str, int]) -> str:
+    """'IP 5,092 · dom 34 · hash 387 · url 10 · ua 111'."""
+    return " · ".join(f"{SHORT.get(k, k)} {n:,}" for k, n in counts.items() if n)
+
+
+def source_status(source, feed, index=None) -> tuple[str, str, str, str]:  # noqa: ANN001
+    """(status, style, last update, rows) for one registry entry. Rows are unique values in the merged index."""
     if source.kind == "lookup":
         if source.needs_key and not source.has_key:
             return "needs a key", SOFT, "per lookup", ""
@@ -557,41 +569,65 @@ def source_status(source, feed) -> tuple[str, str, str, str]:  # noqa: ANN001
     meta = feed.meta.get(source.id, {})
     when = str(meta.get("fetched_at") or "")[:10] or "unknown"
     origin = "cached" if feed.origin[source.id] == "cache" else "bundled snapshot"
-    counts = feed.counts.get(source.id, {})
-    rows = rows_by_type(counts) if counts else "no ARTEX files yet" if source.kind == "repo" else "no rows"
+    if source.kind == "reference":
+        counts = {FAMILY.get(k, k): n for k, n in feed.counts.get(source.id, {}).items()}
+        return origin, OK, when, short_counts(counts)
+    listed, only = index.per_source() if index is not None else ({}, {})
+    mine = listed.get(source.id, {})
+    if not sum(mine.values()):
+        if source.kind == "repo":
+            return "no ARTEX files yet", SOFT, when, ""
+        return origin, OK, when, "no rows"
+    order = ("ip", "domain", "url", "hash", "user_agent", "console")
+    rows = short_counts({k: mine.get(k, 0) for k in order})
+    unique = sum(only.get(source.id, {}).values())
+    rows += f"   ({unique:,} only here)" if unique else "   (all also in other sources)"
     return origin, OK, when, rows
+
+
+def key_line(source) -> str:  # noqa: ANN001
+    if not source.key_env:
+        return ""
+    if source.has_key:
+        return f"key {source.key_label}: set"
+    label = source.key_label.removesuffix(" (optional)")
+    text = f"needs {label}" if source.needs_key else f"optional key {label}"
+    return text + (f" · free key: {source.signup}" if source.signup else "")
 
 
 def sources(console: Console, rules: Rules) -> None:
     index = rules.index
     feed = index.feed
-    table = Table(box=None, padding=(0, 2), show_edge=False, header_style="bold")
-    table.add_column("Source", no_wrap=True)
-    table.add_column("Status", no_wrap=True)
-    table.add_column("Updated", no_wrap=True)
-    table.add_column("Rows", ratio=3, min_width=24)
-    table.add_column("Key", ratio=2, min_width=16)
     groups = (("bulk", "ARTEX feeds"), ("repo", "Vendor repositories"), ("lookup", "Online lookups"),
               ("reference", "Reference lists (context only)"))  # fmt: skip
+    width = max(len(s.name) for s in registry.load()) + 2
     for kind, heading in groups:
-        table.add_row(Text(heading, style=SOFT), "", "", "", "")
+        console.print(Text(f"  {heading}", style="bold"))
         for source in registry.of_kind(kind):
-            status, style, when, rows = source_status(source, feed)
-            key = source.key_label or "none"
-            if source.key_env and source.has_key:
-                key += ": set"
-            table.add_row(Text("  " + source.name, style="bold"), Text(status, style=style), Text(when, style=SOFT),
-                          Text(rows, style=SOFT), Text(key, style=SOFT))  # fmt: skip
-    console.print(table)
-    console.print()
+            status, style, when, rows = source_status(source, feed, index)
+            line = Text("    ")
+            line.append(f"{source.name:<{width}}", style="bold")
+            line.append(f"{status:<22}", style=style)
+            line.append(when, style=SOFT)
+            console.print(line, no_wrap=True, overflow="ellipsis")
+            for detail in (rows, key_line(source)):
+                if detail:
+                    console.print(Padding(Text(detail, style=SOFT), (0, 0, 0, 6)))
+        console.print()
     rows = _rows()
     rows.add_row("Indicators", Text(index.describe()))
     rows.add_row("Keys", Text("environment variables such as SHODAN_API_KEY, or ~/.config/haveibeenartexed/"
                               "config.toml under [keys]. See docs/sources.md"))  # fmt: skip
-    line = Text(f"{rules.path}, updated {rules.updated}", style=SOFT)
+    line = Text(f"{_home(rules.path)}, updated {rules.updated}", style=SOFT)
     if rules.unverified():
         line.append(f"\n{rules.unverified()} local entries not yet verified against primary reporting",
                     style=WEIGHT["medium"])  # fmt: skip
     rows.add_row("Local rules", line)
     console.print(rows)
     console.print()
+
+
+def _home(path) -> str:  # noqa: ANN001
+    """/home/you/x → ~/x."""
+    text, home = str(path), str(Path.home())
+    return "~" + text[len(home) :] if text.startswith(home + os.sep) or text == home else text

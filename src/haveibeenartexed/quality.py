@@ -372,3 +372,29 @@ def clean(rows: list[dict[str, str]], dropped: Counter | None = None) -> list[di
         row["type"], row["value"] = kind, value
         out.append(row)
     return out
+
+
+# ---------------------------------------------------------------- names as whole tokens
+
+LEET_CLASS = {"a": "a4@", "e": "e3", "i": "i1!", "o": "o0", "s": "s5$", "t": "t7", "l": "l1"}
+
+
+def token(word: str) -> re.Pattern[str]:
+    """A name as a whole token, case-insensitive: 'ARTEX' matches 'ARTeX/1.0' and 'artex-verify', never
+    'haveibeenartexed'. Letters may not touch it on either side; digits and punctuation may."""
+    return re.compile(rf"(?<![a-z]){re.escape(word)}(?![a-z])", re.I)
+
+
+def disguised(word: str) -> re.Pattern[str]:
+    """The name with separators or digit swaps between its letters ('A.R.T.3.X'), still a whole token."""
+    parts = [f"[{re.escape(LEET_CLASS.get(c, c))}]" if c.isalpha() else re.escape(c) for c in word.lower()]
+    return re.compile(r"(?<![a-z])" + r"[\W_]{0,2}".join(parts) + r"(?![a-z])", re.I)
+
+
+def names_in_wildcard(value: str) -> list[str]:
+    """Words in a listed wildcard that touch a '*' ('Mozilla/5.0 *ARTEX*' gives ['ARTEX']): the names it is about."""
+    out = []
+    for m in re.finditer(r"[A-Za-z]{3,}", value):
+        if value[m.start() - 1 : m.start()] == "*" or value[m.end() : m.end() + 1] == "*":
+            out.append(m.group())
+    return list(dict.fromkeys(out))
