@@ -1,18 +1,18 @@
 {
   "source": "https://github.com/SakshamInABox/aof-ua-tracker",
-  "fetched_at": "2026-12-20T07:39:41+00:00",
+  "fetched_at": "2026-12-26T11:42:45+00:00",
   "commit": "",
-  "upstream_date": "2026-12-20",
+  "upstream_date": "2026-12-26",
   "files": {
     "user-agents.json": {
-      "etag": "W/\"6b274d09-329dd\"",
-      "last_modified": "Sun, 20 Dec 2026 03:35:37 GMT"
+      "etag": "W/\"6b2ed63a-4b1db\"",
+      "last_modified": "Fri, 25 Dec 2026 20:46:50 GMT"
     }
   },
   "commit_stamp": {},
-  "content_sha": "c328d700148b969930a71fba522f7b80b2ca2b16",
+  "content_sha": "52675d8302c056e8463a720dc593b38392ca67d6",
   "rows_by_type": {
-    "user_agent": 111
+    "user_agent": 128
   },
   "dropped": {}
 }

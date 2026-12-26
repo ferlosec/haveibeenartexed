@@ -1,6 +1,6 @@
 {
   "source": "https://github.com/saiedatef/agentic-ioc-audit",
-  "fetched_at": "2026-12-20T11:58:14+00:00",
+  "fetched_at": "2026-12-26T11:42:48+00:00",
   "commit": "72c9b1da493a52ffb0d70baa7ee684d44a359456",
   "upstream_date": "2026-12-08",
   "files": {
@@ -9,7 +9,7 @@
     }
   },
   "commit_stamp": {
-    "etag": "W/\"87e2c6d812051a8144831dfab4577024c23d2b24ce57800db13cc5ec9960bec9\"",
+    "etag": "W/\"1cf4fb6b051ac224de218fca8de3806fa21c050f1e1e78dd51048b719d17f6a4\"",
     "last_modified": "Tue, 08 Dec 2026 20:59:39 GMT"
   },
   "rows_by_type": {
