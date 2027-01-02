@@ -1,11 +1,11 @@
 {
   "source": "https://github.com/ThreatDefence/agentic-attack-detections",
-  "fetched_at": "2026-12-20T07:39:37+00:00",
-  "commit": "1f295154592ecee34869c9cb448fdea12b5ba3bd",
-  "upstream_date": "2026-12-20",
+  "fetched_at": "2027-01-02T12:15:47+00:00",
+  "commit": "41c75f4ec09af0c175f1f1d879c3dff3ae0a30da",
+  "upstream_date": "2026-12-31",
   "files": {
     "indicators.csv": {
-      "etag": "W/\"e6a140b532caee752b1aff243c67032686b41704d7e28f514376437189e9e542\""
+      "etag": "W/\"5bfe90f7d0ea45063a12f490d345a4d6884395ae73b0c35b5b573f43b8ebaaeb\""
     },
     "consoles.csv": {
       "etag": "W/\"c59bff7044f614eeaec7b90a163bf79b2137893d0ef52dd5932e51722b45f912\""
@@ -18,8 +18,8 @@
     }
   },
   "commit_stamp": {
-    "etag": "W/\"ade35c337bcb8b3bc373fd9822d718e7eb5c90d68f628ef55382b00fc01a1cd6\"",
-    "last_modified": "Sun, 20 Dec 2026 00:13:35 GMT"
+    "etag": "W/\"c8fe2bc9ddc459696343cafb0dcd3c56146745e42c9a9476b772fd67aa407762\"",
+    "last_modified": "Thu, 31 Dec 2026 03:02:51 GMT"
   },
   "rows_by_type": {
     "user_agent": 32,

@@ -1,42 +1,42 @@
 {
   "source": "https://github.com/CipherCortex/artex-iocs",
-  "fetched_at": "2026-12-20T12:29:00+00:00",
-  "commit": "8185dc80a038e57a619e43b982e73845415bc0b1",
-  "upstream_date": "2026-12-19",
+  "fetched_at": "2027-01-02T12:15:46+00:00",
+  "commit": "1819e9aeba75eefac7dceb186b3901ded8113883",
+  "upstream_date": "2026-12-31",
   "files": {
     "iocs.csv": {
-      "etag": "W/\"23148b5c48d62af37210440902f85beb2006183caefc93f8cadb97d9e1075217\""
+      "etag": "W/\"14e12a4aac2cc175d8cbac1c7fc83fad26800219b18caacfa5d1e7f89caba471\""
     },
     "HOSTS.md": {
-      "etag": "W/\"ec917c4e99ed2d9b1bb820bedaf860f097c4caad781b57e42963ba94d8e13c8b\""
+      "etag": "W/\"728b61c5036ff4b9955a4cbfdb404bf15ceaa1b4968bc049e6c448fec474ff10\""
     }
   },
   "commit_stamp": {
-    "etag": "W/\"31517a37f5cdc87499d0b98aec4af6252486a80fcb96ac6f094ef5889e1becff\"",
-    "last_modified": "Sat, 19 Dec 2026 13:09:57 GMT"
+    "etag": "W/\"a2b80728244ce98c842fbbd02d6921f73acdfaf6a2428347cebed89c9a3a049b\"",
+    "last_modified": "Thu, 31 Dec 2026 13:19:56 GMT"
   },
   "rows_by_type": {
-    "account_name": 4,
-    "ip": 3288,
+    "account_name": 9,
+    "ip": 3367,
     "docker_image": 3,
-    "domain": 27,
-    "cve": 25,
-    "file_path": 79,
-    "http_header": 2,
+    "domain": 30,
+    "cve": 39,
+    "file_path": 116,
+    "http_header": 9,
     "md5": 4,
     "scheduled_task": 2,
     "sha1": 4,
-    "sha256": 379,
-    "string": 52,
+    "sha256": 440,
+    "string": 103,
     "url": 3,
-    "uri_string": 5,
-    "user_agent": 62,
+    "uri_string": 10,
+    "user_agent": 78,
     "console": 3663
   },
   "dropped": {
-    "reported host, no console seen (an IP indicator)": 141,
+    "reported host, no console seen (an IP indicator)": 176,
     "type asn not used": 1,
-    "unconfirmed lead (suspected)": 271,
+    "unconfirmed lead (suspected)": 339,
     "type detection_name not used": 1,
     "type email not used": 9,
     "type git_commit not used": 8,
@@ -45,7 +45,8 @@
     "type registry_run not used": 1,
     "type runner_label not used": 4,
     "type tls_cert_cn not used": 2,
-    "type yara_rule not used": 3,
+    "type yara_rule not used": 4,
+    "malformed domain": 1,
     "only from a NemesIIS list": 33
   }
 }
